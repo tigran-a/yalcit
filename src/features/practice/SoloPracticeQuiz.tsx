@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import confetti from 'canvas-confetti'
 import {
   Sparkles, Clock, CheckCircle2, XCircle, Trophy, ArrowLeft,
-  ArrowRight, RotateCcw, Flame, Play, Presentation, ChevronDown, ChevronUp
+  ArrowRight, RotateCcw, Flame, Play, Presentation, ChevronDown, ChevronUp, MessageSquarePlus
 } from 'lucide-react'
 import { STARTER_QUIZZES } from '../../data/starterQuizzes'
 import { useAuth } from '../../contexts/AuthContext'
@@ -584,10 +584,19 @@ export const SoloPracticeQuiz: React.FC = () => {
               </div>
             )}
 
-            <div className="pt-2 border-t border-border/50">
+            <div className="pt-2 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-2">
               <Link to="/" className="text-xs font-bold text-brand-primary-light hover:underline">
                 ← Explore all 8 starter quizzes or join a live classroom session
               </Link>
+              <a
+                href="https://github.com/tigran-a/yalcit/issues/new/choose"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-secondary hover:text-brand-primary-light transition-colors"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                <span>Have feedback or want to suggest a quiz?</span>
+              </a>
             </div>
           </div>
         )}

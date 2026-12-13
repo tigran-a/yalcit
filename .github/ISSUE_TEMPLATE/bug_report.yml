@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a bug, UI glitch, projector issue, or broken quiz behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **Yalcit**! Please fill in what happened below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Briefly describe what went wrong and what you expected instead.
+      placeholder: e.g. When opening a live lobby on my tablet, the QR code didn't load...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce (if known)
+      placeholder: |
+        1. Go to '...'
+        2. Click '...'
+        3. See error
+  - type: dropdown
+    id: role
+    attributes:
+      label: Where did this happen?
+      options:
+        - Landing / Join Screen
+        - Solo Practice Demo (/practice/...)
+        - Student Quiz / Lobby
+        - Presenter Dashboard / Quiz Editor
+        - Presenter Live Projection / TV
+        - Login / QR Login Transfer
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Browser
+      description: Knowing your phone, browser, or classroom TV model helps a lot.
+      placeholder: e.g. iPhone Safari 18, Android Chrome, LG WebOS TV browser
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or console output (optional)
+      description: You can drag and drop screenshots directly here.

@@ -1,0 +1,32 @@
+name: Feature Request or Quiz Idea
+description: Suggest a new feature, UI improvement, translation, or starter quiz topic
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make classroom sessions even smoother or want a new starter quiz pack? Share it here!
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who would this help most?
+      options:
+        - Teachers / Presenters
+        - Students / Players
+        - Self-hosters / Contributors
+        - Everyone
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your idea or starter quiz request
+      placeholder: e.g. Add a German B1 grammar starter quiz, or add team mode...
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context or examples (optional)
+      placeholder: Any details about how you'd use it in class or links/references.

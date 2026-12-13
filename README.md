@@ -75,3 +75,12 @@ The project is pre-configured to deploy seamlessly to **both** GitHub Pages and 
 ### 2. Vercel / Cloudflare Pages / Netlify
 - SPA routing rules are pre-configured in [`vercel.json`](vercel.json) and [`public/_redirects`](public/_redirects).
 - Simply import the GitHub repository in Vercel or Cloudflare Pages (`Build command: npm run build`, `Output directory: dist`) and it will deploy to a root domain automatically on every push.
+
+---
+
+## 💬 Feedback & Ideas
+
+Found a bug on a projector/TV/phone, want to request a feature, or have a starter quiz topic to suggest?
+- 🐛 **[Report a Bug or Suggest a Feature](https://github.com/tigran-a/yalcit/issues/new/choose)**
+- 💡 **[General Feedback & Quiz Sharing (Discussions)](https://github.com/tigran-a/yalcit/discussions)**
+

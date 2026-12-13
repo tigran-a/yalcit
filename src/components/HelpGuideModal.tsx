@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import {
   HelpCircle, X, BookOpen, FileJson, Presentation, Smartphone,
-  Keyboard, Copy, Check, Download, Sparkles, Tag, Folder
+  Keyboard, Copy, Check, Download, Sparkles, Tag, Folder, MessageSquarePlus
 } from 'lucide-react'
 
 const SAMPLE_IMPORT_JSON = `[
@@ -355,8 +355,19 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-between px-6 py-3.5 border-t border-border bg-white/5 text-[11px] text-text-secondary">
-              <span>Full documentation is also saved in <code>USER_GUIDE.md</code> in the repository.</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-t border-border bg-white/5 text-[11px] text-text-secondary">
+              <div className="flex flex-wrap items-center gap-3">
+                <span>Full docs in <code>USER_GUIDE.md</code>.</span>
+                <a
+                  href="https://github.com/tigran-a/yalcit/issues/new/choose"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-brand-primary-light hover:underline"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  <span>Send Feedback / Report a Bug</span>
+                </a>
+              </div>
               <button
                 type="button"
                 onClick={handleClose}

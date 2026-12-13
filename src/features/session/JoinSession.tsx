@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams, useLocation, Link } from 'react-router-dom'
 import {
   Sparkles, ArrowRight, AlertCircle, Loader2, Presentation,
-  Play, Users, BarChart3, FileCode2, ShieldCheck, ExternalLink
+  Play, Users, BarChart3, FileCode2, ShieldCheck, ExternalLink, MessageSquarePlus
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
@@ -353,7 +353,17 @@ export const JoinSession: React.FC = () => {
             <span>
               YALCIT — Free & Open-Source Classroom Quiz Platform
             </span>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center flex-wrap justify-center gap-4">
+              <a
+                href="https://github.com/tigran-a/yalcit/issues/new/choose"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 font-semibold text-brand-primary-light hover:underline transition-colors"
+              >
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+                <span>Send Feedback</span>
+              </a>
+              <span className="text-border">·</span>
               <a
                 href="https://github.com/tigran-a/yalcit"
                 target="_blank"

@@ -4,7 +4,7 @@ import {
   Plus, Play, LogOut, Loader2, Trash2, Award, FileText,
   CheckCircle2, Edit2, Copy, Eye, EyeOff, Upload, Download,
   ExternalLink, RefreshCw, BarChart3, Home, Search, Folder, Tag, X, HelpCircle, QrCode,
-  ListChecks, Sparkles
+  ListChecks, Sparkles, MessageSquarePlus
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
@@ -1043,6 +1043,17 @@ export const PresenterDashboard: React.FC = () => {
             <QrCode className="w-4 h-4" />
             <span className="hidden sm:inline">QR Login</span>
           </button>
+          <a
+            href="https://github.com/tigran-a/yalcit/issues/new/choose"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 border border-border hover:border-brand-primary/30 hover:bg-white/10 text-xs font-semibold text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+            title="Send feedback or report an issue on GitHub"
+            aria-label="Send feedback on GitHub"
+          >
+            <MessageSquarePlus className="w-4 h-4 text-brand-accent" />
+            <span className="hidden md:inline">Feedback</span>
+          </a>
           <HelpGuideModal />
           <SoundToggle />
           <ThemeToggle />
