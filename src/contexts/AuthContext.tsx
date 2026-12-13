@@ -83,17 +83,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
-  // Student: Sign in anonymously, then update profile display_name
+  // Student: Reuse existing anonymous user if present, otherwise sign in anonymously, then update profile display_name
   const signInAnonymously = async (nickname: string) => {
     setLoading(true)
     try {
-      const { data, error } = await supabase.auth.signInAnonymously()
-      if (error) throw error
+      let anonUser: User | null = null
+      const { data: { session: existingSession } } = await supabase.auth.getSession()
 
-      if (!data.user) throw new Error('No user returned from anonymous sign in')
+      if (existingSession?.user?.is_anonymous) {
+        anonUser = existingSession.user
+      } else {
+        const { data, error } = await supabase.auth.signInAnonymously()
+        if (error) throw error
+        anonUser = data.user
+      }
 
-      // Wait a moment for trigger to run and create profile, then update it
-      // Let's attempt to update display_name
+      if (!anonUser) throw new Error('No user returned from anonymous sign in')
+
+      // Wait a moment for trigger to run and create profile, then update display_name
       let currentProfile: Profile | null = null
       let retries = 5
 
@@ -101,7 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { data: updatedProfile, error: profileError } = await supabase
           .from('profiles')
           .update({ display_name: nickname })
-          .eq('id', data.user.id)
+          .eq('id', anonUser.id)
           .select()
           .single()
 
@@ -116,16 +123,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       if (!currentProfile) {
-        // Fallback: fetch again or construct a temporary one
-        currentProfile = await fetchProfile(data.user.id)
+        currentProfile = await fetchProfile(anonUser.id)
         if (!currentProfile) {
           throw new Error('Profile creation timed out after anonymous sign in')
         }
       }
 
-      setUser(data.user)
+      setUser(anonUser)
       setProfile(currentProfile)
-      return { user: data.user, profile: currentProfile }
+      return { user: anonUser, profile: currentProfile }
     } catch (err: any) {
       console.error('Anonymous sign-in error:', err.message || err)
       throw err

@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, Clock, CheckCircle2, XCircle, Trophy, Sparkles } from 'lucide-react'
+import { Loader2, Clock, CheckCircle2, XCircle, Trophy, Sparkles, Flame } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
 import { ThemeToggle } from '../../components/ThemeToggle'
+import { computeRemainingSeconds } from '../../lib/securityUtils'
 
 type StudentFlowState = 'answering' | 'submitted' | 'revealed' | 'ended'
 
@@ -34,6 +35,7 @@ export const StudentQuiz: React.FC = () => {
   const [wasCorrect, setWasCorrect] = useState(false)
   const [pointsGained, setPointsGained] = useState(0)
   const [revealLoading, setRevealLoading] = useState(false)
+  const [streak, setStreak] = useState(0)
 
   // Final Leaderboard States
   const [finalLeaderboard, setFinalLeaderboard] = useState<any[]>([])
@@ -43,6 +45,7 @@ export const StudentQuiz: React.FC = () => {
 
   const timerRef = useRef<any>(null)
   const currentQuestionIdRef = useRef<string | null>(null)
+  const lastStreakQuestionIdRef = useRef<string | null>(null)
 
   // Helper handlers to save unsubmitted draft answer to localStorage (persists across tab switches/refreshes)
   const handleSelectOption = (optId: string) => {
@@ -70,16 +73,17 @@ export const StudentQuiz: React.FC = () => {
       
       const isSameQuestion = currentQuestionIdRef.current === questionId
 
-      // Fetch details of the active question and current session reveal status
+      // Fetch details of the active question and current session reveal status & start timestamp
       const [questionRes, sessionRes] = await Promise.all([
         supabase.from('questions').select('*').eq('id', questionId).single(),
-        supabase.from('sessions').select('current_question_revealed').eq('id', sessId).single()
+        supabase.from('sessions').select('current_question_revealed, current_question_started_at').eq('id', sessId).single()
       ])
 
       if (questionRes.error || !questionRes.data) throw questionRes.error || new Error('Question not found')
 
       const question = questionRes.data
       const isRevealed = sessionRes.data?.current_question_revealed ?? false
+      const startedAt = sessionRes.data?.current_question_started_at ?? null
 
       setActiveQuestion(question)
       currentQuestionIdRef.current = question.id
@@ -94,10 +98,11 @@ export const StudentQuiz: React.FC = () => {
         setPointsGained(0)
       }
       
-      // Check if student has already submitted an answer to this question (e.g. on refresh)
+      // Check if student has already submitted an answer to this question in THIS session (e.g. on refresh)
       const { data: previousResponse } = await supabase
         .from('responses')
         .select('id, answer')
+        .eq('session_id', sessId)
         .eq('question_id', questionId)
         .eq('user_id', user?.id)
         .maybeSingle()
@@ -130,9 +135,15 @@ export const StudentQuiz: React.FC = () => {
         setTimerActive(false)
         setFlowState('submitted')
       } else {
-        setTimeLeft(question.time_limit)
-        setTimerActive(true)
-        setFlowState('answering')
+        const remaining = computeRemainingSeconds(question.time_limit, startedAt)
+        setTimeLeft(remaining)
+        if (remaining > 0) {
+          setTimerActive(true)
+          setFlowState('answering')
+        } else {
+          setTimerActive(false)
+          setFlowState('submitted')
+        }
       }
       
     } catch (err: any) {
@@ -381,7 +392,7 @@ export const StudentQuiz: React.FC = () => {
   }
 
   // 5. Fetch correct answer and grading info once revealed by presenter
-  const handleRevealAnswer = async (questionId: string, _sessId: string) => {
+  const handleRevealAnswer = async (questionId: string, sessId: string) => {
     setTimerActive(false)
     setRevealLoading(true)
     try {
@@ -397,10 +408,11 @@ export const StudentQuiz: React.FC = () => {
         setCorrectOptionId(answerData.correct_option_id)
       }
 
-      // B. Fetch student's submitted response to verify grading evaluates by database trigger
+      // B. Fetch student's submitted response in THIS session to verify grading from database trigger
       const { data: myResponse, error: responseErr } = await supabase
         .from('responses')
         .select('is_correct, points')
+        .eq('session_id', sessId)
         .eq('question_id', questionId)
         .eq('user_id', user?.id)
         .maybeSingle()
@@ -409,9 +421,17 @@ export const StudentQuiz: React.FC = () => {
       if (myResponse) {
         setWasCorrect(myResponse.is_correct)
         setPointsGained(myResponse.points || 0)
+        if (lastStreakQuestionIdRef.current !== questionId) {
+          lastStreakQuestionIdRef.current = questionId
+          setStreak((prev) => (myResponse.is_correct ? prev + 1 : 0))
+        }
       } else {
         setWasCorrect(false) // Did not answer in time
         setPointsGained(0)
+        if (lastStreakQuestionIdRef.current !== questionId) {
+          lastStreakQuestionIdRef.current = questionId
+          setStreak(0)
+        }
       }
       
       setFlowState('revealed')
@@ -458,7 +478,13 @@ export const StudentQuiz: React.FC = () => {
         <span className="text-xs font-bold text-text-secondary truncate max-w-[45%]">
           {profile?.display_name}
         </span>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {streak >= 2 && (
+            <span className="text-xs font-extrabold text-amber-500 px-2.5 py-1 bg-amber-500/15 border border-amber-500/30 rounded-full flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 fill-amber-500" />
+              {streak}
+            </span>
+          )}
           {flowState === 'answering' && activeQuestion && (
             <span className="text-xs font-semibold text-text-primary px-3 py-1 bg-white/5 border border-border rounded-full flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-brand-accent animate-pulse" />
@@ -474,6 +500,22 @@ export const StudentQuiz: React.FC = () => {
         {flowState === 'answering' && activeQuestion && (
           /* Answering Options Input screen - Zero-Scroll Mobile Optimized */
           <div className="space-y-3.5 sm:space-y-6 p-4 sm:p-8 rounded-3xl glass-panel animate-glow">
+            {/* Visual Countdown Progress Bar */}
+            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-1000 ease-linear rounded-full ${
+                  timeLeft <= 5
+                    ? 'bg-brand-error'
+                    : timeLeft <= 10
+                    ? 'bg-amber-400'
+                    : 'bg-gradient-to-r from-brand-primary to-brand-accent'
+                }`}
+                style={{
+                  width: `${activeQuestion.time_limit > 0 ? Math.max(0, Math.min(100, (timeLeft / activeQuestion.time_limit) * 100)) : 0}%`
+                }}
+              />
+            </div>
+
             <div className="text-center space-y-1.5 sm:space-y-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-primary-light block">
                 Question {currentQuestionIndex + 1} of {totalQuestions}

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /presenter/
+
+Sitemap: https://quiz.practicenow.eu/sitemap.xml

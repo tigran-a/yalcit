@@ -10,6 +10,7 @@ const PresenterAuth = lazy(() => import('./features/presenter/PresenterAuth').th
 const PresenterDashboard = lazy(() => import('./features/presenter/PresenterDashboard').then(m => ({ default: m.PresenterDashboard })))
 const PresenterLobby = lazy(() => import('./features/presenter/PresenterLobby').then(m => ({ default: m.PresenterLobby })))
 const PresenterQuiz = lazy(() => import('./features/presenter/PresenterQuiz').then(m => ({ default: m.PresenterQuiz })))
+const SoloPracticeQuiz = lazy(() => import('./features/practice/SoloPracticeQuiz').then(m => ({ default: m.SoloPracticeQuiz })))
 const NotFound = lazy(() => import('./components/NotFound').then(m => ({ default: m.NotFound })))
 
 // Common loading spinner
@@ -33,6 +34,9 @@ function App() {
             <Route path="/session/:code" element={<JoinSession />} />
             <Route path="/session/:code/lobby" element={<StudentLobby />} />
             <Route path="/session/:code/quiz" element={<StudentQuiz />} />
+
+            {/* Instant Solo Practice Demo Route */}
+            <Route path="/practice/:slug" element={<SoloPracticeQuiz />} />
 
             {/* Presenter View Routes */}
             <Route path="/presenter/auth" element={<PresenterAuth />} />

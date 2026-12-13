@@ -89,4 +89,21 @@ Feature: Yalcit Interactive Quiz Platform
     When the presenter deletes the quiz template "Secret Quiz"
     Then the quiz template "Secret Quiz" should no longer exist in the library
 
+  Scenario: Security and Anti-Cheat Enforcement
+    Given a registered presenter "presenter_sec@gmail.com"
+    And the presenter creates a quiz template titled "Public Security Quiz"
+    And the presenter adds a multiple-choice question "What is H2O?" with options:
+      | A | Hydrogen |
+      | B | Water    |
+      | C | Oxygen   |
+    And correct option is set to "B"
+    And an anonymous student "Cheater" signs in
+    Then the student cannot escalate their profile role to "presenter"
+    And the student cannot invoke demo quiz management RPCs
+    When the presenter launches an active session for "Public Security Quiz"
+    Then RLS policies hide the correct answer from the student even for a public quiz
+    When the presenter closes the question and reveals the answer
+    Then the student cannot submit a late response after reveal
+
+
 

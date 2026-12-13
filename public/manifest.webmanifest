@@ -1,0 +1,21 @@
+{
+  "name": "Yalcit — Live Classroom Quiz Tool",
+  "short_name": "Yalcit",
+  "description": "Free open-source live classroom quizzes, word clouds, and instant leaderboards with zero student accounts required.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d0f14",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/og-image.png",
+      "sizes": "1200x630",
+      "type": "image/png"
+    }
+  ]
+}

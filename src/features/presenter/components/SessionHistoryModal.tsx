@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { BarChart3, Download, Loader2, Trophy, Users, Calendar, X, Trash2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabaseClient'
+import { sanitizeCsvCell } from '../../../lib/securityUtils'
 
 interface SessionHistoryModalProps {
   quizId: string
@@ -17,6 +18,7 @@ interface PastSession {
 }
 
 interface SessionParticipantSummary {
+  userId: string
   nickname: string
   score: number
   correctCount: number
@@ -78,19 +80,20 @@ export const SessionHistoryModal: React.FC<SessionHistoryModalProps> = ({
       try {
         const { data } = await supabase
           .from('responses')
-          .select('nickname, is_correct, points')
+          .select('user_id, nickname, is_correct, points')
           .eq('session_id', selectedSessionId)
 
         const map: Record<string, SessionParticipantSummary> = {}
         ;(data || []).forEach((r: any) => {
           const name = r.nickname || 'Anonymous'
-          if (!map[name]) {
-            map[name] = { nickname: name, score: 0, correctCount: 0, totalAnswered: 0 }
+          const key = r.user_id || name
+          if (!map[key]) {
+            map[key] = { userId: key, nickname: name, score: 0, correctCount: 0, totalAnswered: 0 }
           }
           const pts = r.points !== undefined && r.points !== null ? r.points : r.is_correct ? 100 : 0
-          map[name].score += pts
-          map[name].totalAnswered += 1
-          if (r.is_correct) map[name].correctCount += 1
+          map[key].score += pts
+          map[key].totalAnswered += 1
+          if (r.is_correct) map[key].correctCount += 1
         })
 
         const sorted = Object.values(map).sort((a, b) => b.score - a.score)
@@ -113,8 +116,7 @@ export const SessionHistoryModal: React.FC<SessionHistoryModalProps> = ({
     const headers = ['Rank', 'Nickname', 'Total Score', 'Correct Answers', 'Total Questions', 'Accuracy (%)']
     const rows = standings.map((s, idx) => {
       const accuracy = Math.round((s.correctCount / questionCount) * 100)
-      const safeName = `"${s.nickname.replace(/"/g, '""')}"`
-      return [idx + 1, safeName, s.score, s.correctCount, questionCount, `${accuracy}%`].join(',')
+      return [idx + 1, sanitizeCsvCell(s.nickname), s.score, s.correctCount, questionCount, `${accuracy}%`].join(',')
     })
 
     const csv = [headers.join(','), ...rows].join('\n')
@@ -267,7 +269,7 @@ export const SessionHistoryModal: React.FC<SessionHistoryModalProps> = ({
                       const accuracy = Math.round((st.correctCount / questionCount) * 100)
                       return (
                         <div
-                          key={st.nickname}
+                          key={st.userId}
                           className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-border text-xs"
                         >
                           <div className="flex items-center gap-3">

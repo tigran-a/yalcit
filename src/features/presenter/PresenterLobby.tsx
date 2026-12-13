@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Users, Play, Sparkles, Loader2, ArrowLeft, Copy, Check } from 'lucide-react'
+import QRCode from 'qrcode'
+import { Users, Play, Sparkles, Loader2, ArrowLeft, Copy, Check, ExternalLink } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { SoundToggle } from '../../components/SoundToggle'
@@ -34,12 +35,24 @@ export const PresenterLobby: React.FC = () => {
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'error'>('connecting')
 
   const prevParticipantCountRef = useRef(0)
 
   const baseUrl = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`
   const joinUrl = `${baseUrl}/session/${code?.toUpperCase()}`
+
+  useEffect(() => {
+    if (!code) return
+    QRCode.toDataURL(joinUrl, {
+      width: 200,
+      margin: 2,
+      color: { dark: '#312e81', light: '#ffffff' }
+    })
+      .then(setQrDataUrl)
+      .catch(() => {})
+  }, [code, joinUrl])
 
   const handleCopyJoinLink = async () => {
     try {
@@ -69,6 +82,12 @@ export const PresenterLobby: React.FC = () => {
         if (sessionErr || !sessionData) {
           console.error('Session fetch error:', sessionErr)
           setError(sessionErr?.message || 'Session not found.')
+          setLoading(false)
+          return
+        }
+
+        if (user && sessionData.presenter_id !== user.id) {
+          setError('You are not authorized to host this classroom lobby.')
           setLoading(false)
           return
         }
@@ -269,15 +288,30 @@ export const PresenterLobby: React.FC = () => {
                   </>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => window.open(joinUrl, '_blank', 'noopener,noreferrer')}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-border text-xs font-bold text-text-secondary hover:text-text-primary transition-all cursor-pointer active:scale-95"
+                title="Open a student join tab to preview"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Test Student Tab</span>
+              </button>
             </div>
           </div>
 
           <div className="flex flex-col items-center space-y-1.5 p-3 rounded-2xl bg-white shadow-lg border border-border/80 text-center">
-            <img 
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&color=4f46e5&bgcolor=ffffff&data=${encodeURIComponent(joinUrl)}`}
-              alt="Scan to Join"
-              className="w-32 h-32 rounded-lg"
-            />
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt="Scan to Join"
+                className="w-32 h-32 rounded-lg"
+              />
+            ) : (
+              <div className="w-32 h-32 rounded-lg bg-slate-100 flex items-center justify-center">
+                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+              </div>
+            )}
             <span className="text-[9px] font-extrabold text-slate-700 uppercase tracking-wider">
               📷 Scan Camera to Join
             </span>

@@ -930,3 +930,70 @@ Then('the quiz template {string} should no longer exist in the library', async f
 
   assert.strictEqual(quiz, null)
 })
+
+// --- Security & Anti-Cheat Enforcement Steps ---
+Then('the student cannot escalate their profile role to {string}', async function (targetRole) {
+  const { error } = await studentClient
+    .from('profiles')
+    .update({ role: targetRole })
+    .eq('id', this.studentUid)
+
+  assert.ok(error, 'Expected role escalation update to fail with RLS error')
+
+  const { data: prof } = await adminClient
+    .from('profiles')
+    .select('role')
+    .eq('id', this.studentUid)
+    .single()
+
+  assert.strictEqual(prof.role, 'student')
+})
+
+Then('the student cannot invoke demo quiz management RPCs', async function () {
+  const { error } = await studentClient.rpc('disable_demo_quizzes')
+  assert.ok(error, 'Expected student call to disable_demo_quizzes() to fail')
+})
+
+When('the presenter launches an active session for {string}', async function (_quizTitle) {
+  const roomCode = 'SEC' + Math.floor(100 + Math.random() * 900)
+  const { data: sessData, error } = await presenterClient
+    .from('sessions')
+    .insert({
+      code: roomCode,
+      quiz_id: this.quizId,
+      presenter_id: this.presenterId,
+      status: 'active',
+      current_question_id: this.questionId,
+      current_question_revealed: false
+    })
+    .select()
+    .single()
+
+  assert.ifError(error)
+  this.sessionCode = roomCode
+  this.sessionId = sessData.id
+})
+
+Then('RLS policies hide the correct answer from the student even for a public quiz', async function () {
+  const { data } = await studentClient
+    .from('question_answers')
+    .select('*')
+    .eq('question_id', this.questionId)
+    .maybeSingle()
+
+  assert.strictEqual(data, null)
+})
+
+Then('the student cannot submit a late response after reveal', async function () {
+  const { error } = await studentClient
+    .from('responses')
+    .insert({
+      session_id: this.sessionId,
+      question_id: this.questionId,
+      user_id: this.studentUid,
+      nickname: this.studentNickname,
+      answer: { option_id: 'B' }
+    })
+
+  assert.ok(error, 'Expected late response after reveal to be rejected by RLS')
+})

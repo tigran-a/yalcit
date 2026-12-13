@@ -1,5 +1,6 @@
 import React from 'react'
-import { Plus, Trash2, Upload, Clock, Loader2, Tag, Folder } from 'lucide-react'
+import { Plus, Trash2, Upload, Clock, Loader2, Tag, Folder, Copy, ChevronUp, ChevronDown } from 'lucide-react'
+import { isSafeImageUrl } from '../../../lib/securityUtils'
 
 export const QUIZ_CATEGORIES = [
   'General',
@@ -85,6 +86,27 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
 
   const removeQuestion = (index: number) => {
     setQuestions(questions.filter((_, idx) => idx !== index))
+  }
+
+  const moveQuestion = (index: number, delta: -1 | 1) => {
+    const target = index + delta
+    if (target < 0 || target >= questions.length) return
+    const updated = [...questions]
+    const [item] = updated.splice(index, 1)
+    updated.splice(target, 0, item)
+    setQuestions(updated)
+  }
+
+  const duplicateQuestion = (index: number) => {
+    const source = questions[index]
+    const cloned: QuestionFormItem = {
+      ...source,
+      id: undefined,
+      options: source.options.map((o) => ({ ...o })),
+    }
+    const updated = [...questions]
+    updated.splice(index + 1, 0, cloned)
+    setQuestions(updated)
   }
 
   const updateQuestionData = (index: number, key: keyof QuestionFormItem, value: any) => {
@@ -214,14 +236,51 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
 
         {questions.map((q, qIdx) => (
           <div key={qIdx} className="p-6 rounded-2xl bg-white/5 dark:bg-white/5 border border-border space-y-5 relative">
-            <button
-              type="button"
-              onClick={() => removeQuestion(qIdx)}
-              className="absolute top-4 right-4 p-1.5 text-text-secondary hover:text-brand-error transition-all cursor-pointer"
-              title="Remove Question"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/40">
+              <span className="text-[11px] font-black uppercase tracking-wider text-brand-primary-light">
+                Question #{qIdx + 1}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => moveQuestion(qIdx, -1)}
+                  disabled={qIdx === 0}
+                  className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
+                  title="Move Question Up"
+                  aria-label="Move Question Up"
+                >
+                  <ChevronUp className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => moveQuestion(qIdx, 1)}
+                  disabled={qIdx === questions.length - 1}
+                  className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
+                  title="Move Question Down"
+                  aria-label="Move Question Down"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => duplicateQuestion(qIdx)}
+                  className="p-1.5 rounded-lg text-text-secondary hover:text-brand-primary-light hover:bg-white/10 transition-all cursor-pointer"
+                  title="Duplicate Question"
+                  aria-label="Duplicate Question"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeQuestion(qIdx)}
+                  className="p-1.5 rounded-lg text-text-secondary hover:text-brand-error hover:bg-brand-error/10 transition-all cursor-pointer"
+                  title="Remove Question"
+                  aria-label="Remove Question"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
 
             {/* Question Header & Type */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -291,6 +350,11 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
                   </button>
                 )}
               </div>
+              {!isSafeImageUrl(q.image_url) && (
+                <p className="text-[11px] font-semibold text-brand-error">
+                  Image URL must start with https:// or http://
+                </p>
+              )}
             </div>
 
             {/* Options list for Multiple Choice */}

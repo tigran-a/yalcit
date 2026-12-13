@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Plus, Play, LogOut, Loader2, Trash2, Award, FileText,
   CheckCircle2, Edit2, Copy, Eye, EyeOff, Upload, Download,
-  ExternalLink, RefreshCw, BarChart3, Home, Search, Folder, Tag, X, HelpCircle, QrCode
+  ExternalLink, RefreshCw, BarChart3, Home, Search, Folder, Tag, X, HelpCircle, QrCode,
+  ListChecks, Sparkles
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
@@ -13,7 +14,10 @@ import { HelpGuideModal } from '../../components/HelpGuideModal'
 import { HostSessionModal } from './components/HostSessionModal'
 import { SessionHistoryModal } from './components/SessionHistoryModal'
 import { QrLoginModal } from './components/QrLoginModal'
+import { QuizPreviewModal } from './components/QuizPreviewModal'
 import { QuizCreatorForm, QUIZ_CATEGORIES, type QuestionFormItem } from './components/QuizCreatorForm'
+import { STARTER_QUIZZES, type StarterQuiz } from '../../data/starterQuizzes'
+import { generateRoomCode, isSafeImageUrl } from '../../lib/securityUtils'
 import YAML from 'yaml'
 
 interface Quiz {
@@ -33,6 +37,7 @@ interface Quiz {
 export const PresenterDashboard: React.FC = () => {
   const { user, profile, signOut, loading: authLoading } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   // Redirect if not authenticated as a presenter
   useEffect(() => {
@@ -87,6 +92,9 @@ export const PresenterDashboard: React.FC = () => {
   const [hostModalQuiz, setHostModalQuiz] = useState<Quiz | null>(null)
   const [speedScoringOption, setSpeedScoringOption] = useState<boolean>(true)
   const [historyModalQuiz, setHistoryModalQuiz] = useState<Quiz | null>(null)
+  const [previewModalQuiz, setPreviewModalQuiz] = useState<Quiz | null>(null)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [installingSlug, setInstallingSlug] = useState<string | null>(null)
   const [showImportModal, setShowImportModal] = useState<boolean>(false)
   const [importDefaultCategory, setImportDefaultCategory] = useState<string>('')
   const [importDefaultFolder, setImportDefaultFolder] = useState<string>('')
@@ -94,6 +102,13 @@ export const PresenterDashboard: React.FC = () => {
   const [showImportHelp, setShowImportHelp] = useState<boolean>(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 4500)
+  }
 
   // Fetch all dashboard data
   const fetchData = async () => {
@@ -198,6 +213,10 @@ export const PresenterDashboard: React.FC = () => {
           setError(`Question #${i + 1} has duplicate option texts. Each answer choice must be unique.`)
           return
         }
+      }
+      if (!isSafeImageUrl(q.image_url) || q.options.some((opt) => !isSafeImageUrl(opt.image_url))) {
+        setError(`Question #${i + 1} contains an invalid image URL. Only https:// or http:// links are permitted.`)
+        return
       }
     }
 
@@ -473,7 +492,7 @@ export const PresenterDashboard: React.FC = () => {
         if (insertAnsErr) throw insertAnsErr
       }
 
-      alert(`Successfully duplicated quiz: "${quiz.title}"!`)
+      showToast(`Duplicated "${quiz.title}" into My Quizzes!`)
       fetchData()
 
     } catch (err: any) {
@@ -557,11 +576,90 @@ export const PresenterDashboard: React.FC = () => {
     }
   }
 
+  const handleInstallStarterQuiz = async (starter: StarterQuiz) => {
+    if (!user || installingSlug) return
+    setInstallingSlug(starter.slug)
+    setError(null)
+    try {
+      const existing = quizzes.find((q) => q.title === starter.title)
+      if (existing) {
+        setHostModalQuiz(existing)
+        setSpeedScoringOption(true)
+        return
+      }
+
+      const { data: newQuiz, error: quizErr } = await supabase
+        .from('quizzes')
+        .insert({
+          presenter_id: user.id,
+          title: starter.title,
+          category: starter.category,
+          folder: 'Starter Library',
+          tags: starter.tags,
+          is_public: false
+        })
+        .select()
+        .single()
+
+      if (quizErr) throw quizErr
+
+      for (let idx = 0; idx < starter.questions.length; idx++) {
+        const q = starter.questions[idx]
+        const { data: insertedQ, error: qErr } = await supabase
+          .from('questions')
+          .insert({
+            quiz_id: newQuiz.id,
+            type: q.type,
+            title: q.title,
+            explanation: q.explanation,
+            image_url: null,
+            options: q.type === 'multiple_choice' ? q.options : [],
+            time_limit: q.time_limit,
+            sort_order: idx + 1
+          })
+          .select()
+          .single()
+
+        if (qErr) throw qErr
+
+        const { error: ansErr } = await supabase
+          .from('question_answers')
+          .insert({
+            question_id: insertedQ.id,
+            correct_option_id: q.correct_option_id
+          })
+
+        if (ansErr) throw ansErr
+      }
+
+      showToast(`Added "${starter.title}" to My Quizzes!`)
+      await fetchData()
+      setHostModalQuiz(newQuiz as Quiz)
+      setSpeedScoringOption(true)
+    } catch (err: any) {
+      console.error('Starter quiz install error:', err)
+      setError(err.message || 'Could not install starter quiz.')
+    } finally {
+      setInstallingSlug(null)
+    }
+  }
+
+  useEffect(() => {
+    const slug = (location.state as { installStarterSlug?: string } | null)?.installStarterSlug
+    if (slug && user && !loading) {
+      const found = STARTER_QUIZZES.find((s) => s.slug === slug)
+      window.history.replaceState({}, '')
+      if (found) {
+        handleInstallStarterQuiz(found)
+      }
+    }
+  }, [location.state, user, loading])
+
   const executeHostQuiz = async (quizId: string, speedScoring: boolean) => {
     if (!user) return
     try {
       setLoading(true)
-      const roomCode = Math.random().toString(36).substring(2, 8).toUpperCase()
+      const roomCode = generateRoomCode(6)
 
       const { error: sessionErr } = await supabase
         .from('sessions')
@@ -781,16 +879,23 @@ export const PresenterDashboard: React.FC = () => {
               const q = item.questions[idx]
 
               // Deduplicate and validate options on import if multiple choice
-              let finalOptions = q.options || []
-              if (q.type === 'multiple_choice' && Array.isArray(finalOptions)) {
+              let finalOptions = Array.isArray(q.options) ? q.options : []
+              if (q.type === 'multiple_choice') {
                 const seenTexts = new Set<string>()
-                finalOptions = finalOptions.filter((opt: any) => {
-                  const key = String(opt.text || '').trim().toLowerCase()
-                  if (!key || seenTexts.has(key)) return false
-                  seenTexts.add(key)
-                  return true
-                })
+                finalOptions = finalOptions
+                  .filter((opt: any) => {
+                    const key = String(opt.text || '').trim().toLowerCase()
+                    if (!key || seenTexts.has(key)) return false
+                    seenTexts.add(key)
+                    return true
+                  })
+                  .map((opt: any) => ({
+                    ...opt,
+                    image_url: isSafeImageUrl(opt.image_url) ? opt.image_url : undefined
+                  }))
               }
+
+              const safeQuestionImageUrl = isSafeImageUrl(q.image_url) ? (q.image_url || null) : null
 
               const { data: insertedQuestion, error: qErr } = await supabase
                 .from('questions')
@@ -799,7 +904,7 @@ export const PresenterDashboard: React.FC = () => {
                   type: q.type || 'multiple_choice',
                   title: q.title || 'Untitled Question',
                   explanation: q.explanation || null,
-                  image_url: q.image_url || null,
+                  image_url: safeQuestionImageUrl,
                   options: finalOptions,
                   time_limit: q.time_limit || 30,
                   sort_order: q.sort_order || (idx + 1)
@@ -827,7 +932,7 @@ export const PresenterDashboard: React.FC = () => {
           setImportDefaultCategory('')
           setImportDefaultFolder('')
           setImportExtraTags('')
-          alert(`Successfully imported ${importCount} quizzes!`)
+          showToast(`Successfully imported ${importCount} quiz${importCount === 1 ? '' : 'zes'}!`)
           fetchData()
 
         } catch (err: any) {
@@ -1143,27 +1248,33 @@ export const PresenterDashboard: React.FC = () => {
             </div>
 
             {/* Bulk Export & Import Controls */}
-            {quizTab === 'mine' && quizzes.length > 0 && (
+            {quizTab === 'mine' && (
               <div className="flex items-center justify-between bg-white/5 border border-border p-2.5 rounded-xl text-[10px] gap-2">
-                <div className="flex items-center gap-1.5 font-semibold text-text-secondary">
-                  <input 
-                    type="checkbox" 
-                    onChange={handleSelectAllQuizzes} 
-                    checked={quizzes.length > 0 && selectedCount === quizzes.length}
-                    className="rounded text-brand-primary" 
-                  />
-                  <span>Select ({selectedCount})</span>
-                </div>
+                {quizzes.length > 0 ? (
+                  <div className="flex items-center gap-1.5 font-semibold text-text-secondary">
+                    <input 
+                      type="checkbox" 
+                      onChange={handleSelectAllQuizzes} 
+                      checked={quizzes.length > 0 && selectedCount === quizzes.length}
+                      className="rounded text-brand-primary" 
+                    />
+                    <span>Select ({selectedCount})</span>
+                  </div>
+                ) : (
+                  <span className="font-semibold text-text-secondary">Import JSON / YAML</span>
+                )}
                 
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleExportSelected}
-                    disabled={selectedCount === 0}
-                    className="px-2 py-1 rounded bg-white/5 border border-border hover:bg-white/10 text-text-primary disabled:opacity-30 transition-all font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3 h-3" />
-                    Export
-                  </button>
+                  {quizzes.length > 0 && (
+                    <button
+                      onClick={handleExportSelected}
+                      disabled={selectedCount === 0}
+                      className="px-2 py-1 rounded bg-white/5 border border-border hover:bg-white/10 text-text-primary disabled:opacity-30 transition-all font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3 h-3" />
+                      Export
+                    </button>
+                  )}
                   <button
                     onClick={() => setShowImportModal(true)}
                     className="px-2 py-1 rounded bg-white/5 border border-border hover:bg-white/10 text-text-primary transition-all font-bold flex items-center gap-1 cursor-pointer"
@@ -1263,6 +1374,13 @@ export const PresenterDashboard: React.FC = () => {
                       <Play className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      onClick={() => setPreviewModalQuiz(quiz)}
+                      className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+                      title="Preview Questions"
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                    </button>
+                    <button
                       onClick={() => setHistoryModalQuiz(quiz)}
                       className="p-1.5 rounded hover:bg-brand-accent/15 text-brand-accent transition-all cursor-pointer"
                       title="Session History & CSV Gradebook"
@@ -1339,6 +1457,13 @@ export const PresenterDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      onClick={() => setPreviewModalQuiz(quiz)}
+                      className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+                      title="Preview Questions"
+                    >
+                      <ListChecks className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       onClick={() => handleHostQuiz(quiz.id)}
                       className="p-1.5 rounded hover:bg-brand-success/15 text-brand-success transition-all cursor-pointer flex items-center gap-1 font-bold"
@@ -1433,19 +1558,86 @@ export const PresenterDashboard: React.FC = () => {
               onOptionImageUpload={handleOptionImageUpload}
             />
           ) : (
-            /* Dashboard Welcome Intro */
-            <div className="p-8 rounded-3xl glass-panel text-center space-y-6">
-              <Award className="w-16 h-16 text-brand-accent mx-auto animate-bounce mb-2" />
-              <h2 className="text-3xl font-black text-gradient">Create Quiz Templates</h2>
-              <p className="text-sm text-text-secondary max-w-md mx-auto">
-                Define reusable question sets once, host live session lobbies with new room codes anytime, present live scoreboards, and export CSV gradebooks.
-              </p>
-              <button
-                onClick={() => setShowCreator(true)}
-                className="px-6 py-3.5 font-bold rounded-2xl bg-gradient-to-r from-brand-primary to-brand-secondary hover:scale-[1.03] active:scale-[0.98] transition-all text-sm shadow-lg shadow-brand-primary/20 text-white cursor-pointer"
-              >
-                Create a Quiz Now
-              </button>
+            /* Dashboard Welcome Intro & Quick-Install Starter Library */
+            <div className="space-y-6">
+              <div className="p-8 rounded-3xl glass-panel text-center space-y-6">
+                <Award className="w-16 h-16 text-brand-accent mx-auto animate-bounce mb-2" />
+                <h2 className="text-3xl font-black text-gradient">Create Quiz Templates</h2>
+                <p className="text-sm text-text-secondary max-w-md mx-auto">
+                  Define reusable question sets once, host live session lobbies with new room codes anytime, present live scoreboards, and export CSV gradebooks.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    onClick={() => setShowCreator(true)}
+                    className="px-6 py-3.5 font-bold rounded-2xl bg-gradient-to-r from-brand-primary to-brand-secondary hover:scale-[1.03] active:scale-[0.98] transition-all text-sm shadow-lg shadow-brand-primary/20 text-white cursor-pointer"
+                  >
+                    Create a Quiz Now
+                  </button>
+                  <button
+                    onClick={() => setShowImportModal(true)}
+                    className="px-5 py-3.5 font-bold rounded-2xl bg-white/5 border border-border hover:bg-white/10 transition-all text-xs text-text-primary cursor-pointer flex items-center gap-2"
+                  >
+                    <Upload className="w-4 h-4 text-brand-accent" />
+                    Import JSON / YAML
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-6 rounded-3xl glass-panel space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-brand-accent flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Ready-to-Run Starter Library
+                    </span>
+                    <h3 className="text-base font-black text-text-primary">
+                      1-Click Install & Host Classroom Quizzes
+                    </h3>
+                  </div>
+                  <span className="text-[10px] font-bold text-text-secondary">
+                    8 quizzes · 10 Qs each
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {STARTER_QUIZZES.map((starter) => {
+                    const alreadyAdded = quizzes.some((q) => q.title === starter.title)
+                    const isBusy = installingSlug === starter.slug
+                    return (
+                      <div
+                        key={starter.slug}
+                        className="p-3.5 rounded-2xl bg-white/5 border border-border hover:border-brand-primary/35 flex items-center justify-between gap-3 transition-all"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-text-primary truncate">
+                            {starter.title}
+                          </div>
+                          <div className="text-[10px] text-text-secondary truncate">
+                            {starter.category} · {starter.difficulty}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleInstallStarterQuiz(starter)}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 flex-shrink-0 transition-all cursor-pointer ${
+                            alreadyAdded
+                              ? 'bg-brand-success/15 border border-brand-success/35 text-brand-success'
+                              : 'bg-brand-primary/15 border border-brand-primary/30 text-brand-primary-light hover:bg-brand-primary/25'
+                          }`}
+                        >
+                          {isBusy ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Play className="w-3 h-3" />
+                          )}
+                          <span>{alreadyAdded ? 'Host' : 'Add & Host'}</span>
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -1585,9 +1777,27 @@ export const PresenterDashboard: React.FC = () => {
           />
         )}
 
+        {/* Quiz Preview Modal */}
+        {previewModalQuiz && (
+          <QuizPreviewModal
+            quiz={previewModalQuiz}
+            onClose={() => setPreviewModalQuiz(null)}
+            onHost={(id) => handleHostQuiz(id)}
+            onDuplicate={() => handleDuplicateQuiz(previewModalQuiz)}
+          />
+        )}
+
         {/* QR Login Modal for signing in on phone/tablet */}
         {showQrLoginModal && (
           <QrLoginModal onClose={() => setShowQrLoginModal(false)} />
+        )}
+
+        {/* Non-blocking success toast */}
+        {toastMessage && (
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-bold shadow-xl">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
         )}
       </main>
     </div>

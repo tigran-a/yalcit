@@ -12,6 +12,7 @@ import { SoundToggle } from '../../components/SoundToggle'
 import { HelpGuideModal } from '../../components/HelpGuideModal'
 import { useAuth } from '../../contexts/AuthContext'
 import { playTick, playRevealChime, playVictoryFanfare } from '../../lib/soundEffects'
+import { computeRemainingSeconds, sanitizeCsvCell } from '../../lib/securityUtils'
 
 interface StudentResponse {
   id: string
@@ -23,6 +24,7 @@ interface StudentResponse {
 }
 
 interface ScoreboardEntry {
+  userId: string
   nickname: string
   score: number
   correctCount: number
@@ -95,12 +97,18 @@ export const PresenterQuiz: React.FC = () => {
         // Fetch session row
         const { data: session, error: sessionErr } = await supabase
           .from('sessions')
-          .select('id, quiz_id, status, current_question_id, current_question_revealed')
+          .select('id, quiz_id, presenter_id, status, current_question_id, current_question_revealed, current_question_started_at')
           .eq('code', code.toUpperCase())
           .single()
 
         if (sessionErr || !session) {
           setError('Session not found.')
+          setLoading(false)
+          return
+        }
+
+        if (user && session.presenter_id !== user.id) {
+          setError('You are not authorized to control this classroom session.')
           setLoading(false)
           return
         }
@@ -138,10 +146,13 @@ export const PresenterQuiz: React.FC = () => {
         const activeIdx = dbActiveIdx !== -1 ? dbActiveIdx : 0
         setCurrentQuestionIndex(activeIdx)
 
-        // Start countdown timer
+        // Start countdown timer synced with question start time
         const currentQ = mappedQuestions[activeIdx]
-        setTimeLeft(currentQ.time_limit)
-        setTimerActive(!session.current_question_revealed && session.status !== 'ended')
+        const initialRemaining = !session.current_question_revealed && session.status !== 'ended'
+          ? computeRemainingSeconds(currentQ.time_limit, session.current_question_started_at)
+          : 0
+        setTimeLeft(initialRemaining)
+        setTimerActive(!session.current_question_revealed && session.status !== 'ended' && initialRemaining > 0)
 
         // Fetch current responses for this active question in THIS session
         const { data: currentResponses } = await supabase
@@ -368,28 +379,25 @@ export const PresenterQuiz: React.FC = () => {
     try {
       const { data, error: scoreErr } = await supabase
         .from('responses')
-        .select('nickname, is_correct, points')
+        .select('user_id, nickname, is_correct, points')
         .eq('session_id', sessionId)
 
       if (scoreErr) throw scoreErr
 
-      const stats: Record<string, { score: number; correctCount: number; totalAnswered: number }> = {}
+      const stats: Record<string, { userId: string; nickname: string; score: number; correctCount: number; totalAnswered: number }> = {}
       data.forEach((r: any) => {
-        if (!stats[r.nickname]) {
-          stats[r.nickname] = { score: 0, correctCount: 0, totalAnswered: 0 }
+        const displayName = r.nickname || 'Anonymous'
+        const key = r.user_id || displayName
+        if (!stats[key]) {
+          stats[key] = { userId: key, nickname: displayName, score: 0, correctCount: 0, totalAnswered: 0 }
         }
         const earned = r.points !== undefined && r.points !== null ? r.points : (r.is_correct ? 100 : 0)
-        stats[r.nickname].score += earned
-        stats[r.nickname].totalAnswered += 1
-        if (r.is_correct) stats[r.nickname].correctCount += 1
+        stats[key].score += earned
+        stats[key].totalAnswered += 1
+        if (r.is_correct) stats[key].correctCount += 1
       })
 
-      const board: ScoreboardEntry[] = Object.keys(stats).map(key => ({
-        nickname: key,
-        score: stats[key].score,
-        correctCount: stats[key].correctCount,
-        totalAnswered: stats[key].totalAnswered
-      }))
+      const board: ScoreboardEntry[] = Object.values(stats)
 
       board.sort((a, b) => b.score - a.score)
       setScoreboard(board)
@@ -408,8 +416,7 @@ export const PresenterQuiz: React.FC = () => {
     const totalQ = questions.length || 1
     const rows = scoreboard.map((entry, idx) => {
       const accuracy = Math.round((entry.correctCount / totalQ) * 100)
-      const safeName = `"${(entry.nickname || '').replace(/"/g, '""')}"`
-      return [idx + 1, safeName, entry.score, entry.correctCount, totalQ, `${accuracy}%`].join(',')
+      return [idx + 1, sanitizeCsvCell(entry.nickname), entry.score, entry.correctCount, totalQ, `${accuracy}%`].join(',')
     })
 
     const csvContent = [headers.join(','), ...rows].join('\n')
@@ -692,7 +699,7 @@ export const PresenterQuiz: React.FC = () => {
             <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
               {scoreboard.map((entry, idx) => (
                 <div
-                  key={entry.nickname}
+                  key={entry.userId}
                   className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 dark:bg-white/5 border border-border"
                 >
                   <div className="flex items-center gap-3">
@@ -784,17 +791,33 @@ export const PresenterQuiz: React.FC = () => {
               </div>
 
               <div className="space-y-4">
-                {/* Timer Clock */}
+                {/* Timer Clock & Visual Progress Bar */}
                 {timerActive ? (
-                  <div className={`flex items-center gap-3 border p-4 rounded-2xl justify-center transition-colors ${
-                    timeLeft <= 5
-                      ? 'bg-brand-error/15 border-brand-error/40 text-brand-error animate-pulse'
-                      : 'bg-white/5 dark:bg-white/5 border-border text-text-primary'
-                  }`}>
-                    <Clock className={`w-6 h-6 ${timeLeft <= 5 ? 'text-brand-error' : 'text-brand-accent'} animate-pulse`} />
-                    <span className="text-3xl font-black font-mono">
-                      {timeLeft}s
-                    </span>
+                  <div className="space-y-2">
+                    <div className={`flex items-center gap-3 border p-4 rounded-2xl justify-center transition-colors ${
+                      timeLeft <= 5
+                        ? 'bg-brand-error/15 border-brand-error/40 text-brand-error animate-pulse'
+                        : 'bg-white/5 dark:bg-white/5 border-border text-text-primary'
+                    }`}>
+                      <Clock className={`w-6 h-6 ${timeLeft <= 5 ? 'text-brand-error' : 'text-brand-accent'} animate-pulse`} />
+                      <span className="text-3xl font-black font-mono">
+                        {timeLeft}s
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-1000 ease-linear rounded-full ${
+                          timeLeft <= 5
+                            ? 'bg-brand-error'
+                            : timeLeft <= 10
+                            ? 'bg-amber-400'
+                            : 'bg-gradient-to-r from-brand-primary to-brand-accent'
+                        }`}
+                        style={{
+                          width: `${activeQuestion.time_limit > 0 ? Math.max(0, Math.min(100, (timeLeft / activeQuestion.time_limit) * 100)) : 0}%`
+                        }}
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="bg-brand-error/10 border border-brand-error/20 p-4 rounded-2xl text-center">
