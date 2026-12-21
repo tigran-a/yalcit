@@ -2,6 +2,7 @@
   "name": "yalcit",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Yalcit — Yet Another Live Classroom Interaction Tool",
   "type": "module",
   "scripts": {

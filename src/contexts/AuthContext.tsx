@@ -15,7 +15,7 @@ interface AuthContextType {
   profile: Profile | null
   loading: boolean
   signInAnonymously: (nickname: string) => Promise<{ user: User; profile: Profile } | null>
-  signUpPresenter: (email: string, password: string, name: string) => Promise<void>
+  signUpPresenter: (email: string, password: string, name: string) => Promise<{ needsEmailConfirmation: boolean }>
   signInPresenter: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   updateNickname: (nickname: string) => Promise<void>
@@ -144,10 +144,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signUpPresenter = async (email: string, password: string, name: string) => {
     setLoading(true)
     try {
-      const { error } = await supabase.auth.signUp({
+      const emailRedirectTo = `${window.location.origin}${import.meta.env.BASE_URL}presenter/auth`
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
+          emailRedirectTo,
           data: {
             display_name: name,
             role: 'presenter',
@@ -155,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       })
       if (error) throw error
+      return { needsEmailConfirmation: !data.session }
     } catch (err: any) {
       console.error('Presenter signup error:', err.message || err)
       throw err

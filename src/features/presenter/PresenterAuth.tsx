@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Sparkles, Mail, Lock, User as UserIcon, AlertCircle, Loader2, Eye, EyeOff, Wand2 } from 'lucide-react'
+import { useNavigate, Link } from 'react-router-dom'
+import { Sparkles, Mail, Lock, User as UserIcon, AlertCircle, Loader2, Eye, EyeOff, Wand2, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabaseClient'
 import { ThemeToggle } from '../../components/ThemeToggle'
@@ -88,7 +88,12 @@ export const PresenterAuth: React.FC = () => {
         setError('Magic login link sent! Check your email inbox on this device to sign in.')
       } catch (err: any) {
         console.error('Magic link failed:', err)
-        setError(err.message || 'Could not send magic login link.')
+        const rawMsg = String(err?.message || '')
+        if (/rate.?limit/i.test(rawMsg) || err?.code === 'over_email_send_rate_limit') {
+          setError('Email sending limit reached right now. Please try again in a little while, or sign up/in with a password.')
+        } else {
+          setError(rawMsg || 'Could not send magic login link.')
+        }
       } finally {
         setLoading(false)
       }
@@ -109,15 +114,24 @@ export const PresenterAuth: React.FC = () => {
 
     try {
       if (authMode === 'signup') {
-        await signUpPresenter(cleanedEmail, cleanedPassword, cleanedName)
-        setError('Verification link sent! Please check your email inbox to activate your account.')
+        const result = await signUpPresenter(cleanedEmail, cleanedPassword, cleanedName)
+        if (result.needsEmailConfirmation) {
+          setError('Verification link sent! Please check your email inbox to activate your account.')
+        } else {
+          navigate('/presenter/dashboard', { replace: true })
+        }
       } else {
         await signInPresenter(cleanedEmail, cleanedPassword)
         navigate('/presenter/dashboard')
       }
     } catch (err: any) {
       console.error('Presenter auth failed:', err)
-      setError(err.message || 'Authentication error. Please check your credentials.')
+      const rawMsg = String(err?.message || '')
+      if (/rate.?limit/i.test(rawMsg) || err?.code === 'over_email_send_rate_limit') {
+        setError('Verification email limit reached right now due to high traffic. Please try again shortly.')
+      } else {
+        setError(rawMsg || 'Authentication error. Please check your credentials.')
+      }
     } finally {
       setLoading(false)
     }
@@ -125,6 +139,17 @@ export const PresenterAuth: React.FC = () => {
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-screen p-6 bg-bg text-text-primary selection:bg-brand-primary selection:text-white transition-colors duration-300">
+      {/* Top Back Navigation */}
+      <div className="absolute top-6 left-6 z-20">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/5 border border-border hover:border-brand-primary/40 hover:bg-white/10 text-xs font-bold text-text-secondary hover:text-text-primary transition-all shadow-md"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Home / Try Solo Demo</span>
+        </Link>
+      </div>
+
       {/* Floating Theme Toggle */}
       <div className="absolute top-6 right-6 z-20">
         <ThemeToggle />
