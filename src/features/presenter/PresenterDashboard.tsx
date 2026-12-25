@@ -664,15 +664,22 @@ export const PresenterDashboard: React.FC = () => {
   }
 
   useEffect(() => {
-    const slug = (location.state as { installStarterSlug?: string } | null)?.installStarterSlug
-    if (slug && user && !loading) {
-      const found = STARTER_QUIZZES.find((s) => s.slug === slug)
+    const state = location.state as { installStarterSlug?: string; hostQuizId?: string } | null
+    if (state?.installStarterSlug && user && !loading) {
+      const found = STARTER_QUIZZES.find((s) => s.slug === state.installStarterSlug)
       window.history.replaceState({}, '')
       if (found) {
         handleInstallStarterQuiz(found)
       }
+    } else if (state?.hostQuizId && user && !loading) {
+      const found = quizzes.find((q) => q.id === state.hostQuizId)
+      window.history.replaceState({}, '')
+      if (found) {
+        setHostModalQuiz(found)
+        setSpeedScoringOption(true)
+      }
     }
-  }, [location.state, user, loading])
+  }, [location.state, user, loading, quizzes])
 
   const executeHostQuiz = async (quizId: string, speedScoring: boolean) => {
     if (!user) return
@@ -1409,6 +1416,14 @@ export const PresenterDashboard: React.FC = () => {
                         <Play className="w-3.5 h-3.5" />
                       </button>
                       <button
+                        onClick={() => navigate(`/practice/quiz/${quiz.id}`)}
+                        className="p-1.5 rounded bg-brand-primary/10 hover:bg-brand-primary/20 text-brand-primary-light transition-all cursor-pointer"
+                        title="Solo Self-Challenge"
+                        aria-label="Solo Self-Challenge"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </button>
+                      <button
                         onClick={() => setPreviewModalQuiz(quiz)}
                         className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
                         title="Preview Questions"
@@ -1832,6 +1847,7 @@ export const PresenterDashboard: React.FC = () => {
             onClose={() => setPreviewModalQuiz(null)}
             onHost={(id) => handleHostQuiz(id)}
             onDuplicate={() => handleDuplicateQuiz(previewModalQuiz)}
+            onSoloPractice={quizTab === 'mine' ? () => navigate(`/practice/quiz/${previewModalQuiz.id}`) : undefined}
           />
         )}
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { X, Play, Copy, Loader2, Clock, Check, ListChecks, Volume2 } from 'lucide-react'
+import { X, Play, Copy, Loader2, Clock, Check, ListChecks, Volume2, Sparkles } from 'lucide-react'
 import { supabase } from '../../../lib/supabaseClient'
 
 interface QuizPreviewModalProps {
@@ -13,6 +13,7 @@ interface QuizPreviewModalProps {
   onClose: () => void
   onHost: (quizId: string) => void
   onDuplicate: () => void
+  onSoloPractice?: () => void
 }
 
 export const QuizPreviewModal: React.FC<QuizPreviewModalProps> = ({
@@ -20,6 +21,7 @@ export const QuizPreviewModal: React.FC<QuizPreviewModalProps> = ({
   onClose,
   onHost,
   onDuplicate,
+  onSoloPractice,
 }) => {
   const [questions, setQuestions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -209,6 +211,19 @@ export const QuizPreviewModal: React.FC<QuizPreviewModalProps> = ({
             <Copy className="w-3.5 h-3.5" />
             <span>Duplicate</span>
           </button>
+          {onSoloPractice && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onSoloPractice()
+              }}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-primary/15 border border-brand-primary/35 hover:bg-brand-primary/25 text-xs font-bold text-brand-primary-light cursor-pointer transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Solo Practice</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

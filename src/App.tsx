@@ -35,8 +35,9 @@ function App() {
             <Route path="/session/:code/lobby" element={<StudentLobby />} />
             <Route path="/session/:code/quiz" element={<StudentQuiz />} />
 
-            {/* Instant Solo Practice Demo Route */}
+            {/* Instant Solo Practice Demo & Custom Quiz Self-Challenge Routes */}
             <Route path="/practice/:slug" element={<SoloPracticeQuiz />} />
+            <Route path="/practice/quiz/:quizId" element={<SoloPracticeQuiz />} />
 
             {/* Presenter View Routes */}
             <Route path="/presenter/auth" element={<PresenterAuth />} />

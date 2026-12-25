@@ -3,9 +3,11 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import confetti from 'canvas-confetti'
 import {
   Sparkles, Clock, CheckCircle2, XCircle, Trophy, ArrowLeft,
-  ArrowRight, RotateCcw, Flame, Play, Presentation, ChevronDown, ChevronUp, MessageSquarePlus
+  ArrowRight, RotateCcw, Flame, Play, Presentation, ChevronDown, ChevronUp,
+  MessageSquarePlus, Loader2, Volume2
 } from 'lucide-react'
 import { STARTER_QUIZZES } from '../../data/starterQuizzes'
+import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { SoundToggle } from '../../components/SoundToggle'
@@ -21,12 +23,65 @@ interface PracticeAttempt {
   pointsEarned: number
 }
 
-export const SoloPracticeQuiz: React.FC = () => {
-  const { slug } = useParams<{ slug: string }>()
-  const navigate = useNavigate()
-  const { user, profile } = useAuth()
+interface PracticeOption {
+  id: string
+  text: string
+  image_url?: string
+}
 
-  const quiz = STARTER_QUIZZES.find((q) => q.slug === slug)
+interface PracticeQuestion {
+  id?: string
+  type: 'multiple_choice' | 'open_ended'
+  title: string
+  image_url?: string | null
+  audio_url?: string | null
+  options: PracticeOption[]
+  time_limit: number
+  correct_option_id: string
+  explanation?: string | null
+}
+
+interface PracticeQuizData {
+  id?: string
+  slug?: string
+  title: string
+  category: string
+  difficulty?: string
+  description?: string
+  questions: PracticeQuestion[]
+  isCustom?: boolean
+}
+
+export const SoloPracticeQuiz: React.FC = () => {
+  const { slug, quizId } = useParams<{ slug?: string; quizId?: string }>()
+  const navigate = useNavigate()
+  const { user, profile, loading: authLoading } = useAuth()
+
+  const starterQuiz = slug ? STARTER_QUIZZES.find((q) => q.slug === slug) : undefined
+  const [customQuiz, setCustomQuiz] = useState<PracticeQuizData | null>(null)
+  const [customLoading, setCustomLoading] = useState<boolean>(!!quizId)
+  const [customError, setCustomError] = useState<string | null>(null)
+
+  const quiz: PracticeQuizData | null = quizId
+    ? customQuiz
+    : starterQuiz
+    ? {
+        slug: starterQuiz.slug,
+        title: starterQuiz.title,
+        category: starterQuiz.category,
+        difficulty: starterQuiz.difficulty,
+        description: starterQuiz.description,
+        questions: starterQuiz.questions.map((q) => ({
+          type: q.type,
+          title: q.title,
+          options: q.options,
+          time_limit: q.time_limit,
+          correct_option_id: q.correct_option_id,
+          explanation: q.explanation,
+        })),
+        isCustom: false,
+      }
+    : null
 
   const [phase, setPhase] = useState<PracticePhase>('intro')
   const [speedScoring, setSpeedScoring] = useState(true)
@@ -46,7 +101,108 @@ export const SoloPracticeQuiz: React.FC = () => {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const activeQ = quiz?.questions[currentIdx]
 
-  // Reset state whenever the slug changes
+  // Load custom presenter quiz from Supabase when /practice/quiz/:quizId is used
+  useEffect(() => {
+    if (!quizId) {
+      setCustomQuiz(null)
+      setCustomLoading(false)
+      setCustomError(null)
+      return
+    }
+    if (authLoading) return
+
+    let cancelled = false
+    const loadCustomQuiz = async () => {
+      setCustomLoading(true)
+      setCustomError(null)
+      setCustomQuiz(null)
+
+      if (!user) {
+        if (!cancelled) {
+          setCustomError('Please sign in to your Presenter account to play your own quizzes in Solo Self-Challenge mode.')
+          setCustomLoading(false)
+        }
+        return
+      }
+
+      try {
+        const [{ data: quizRow, error: qzErr }, { data: questionRows, error: qErr }] = await Promise.all([
+          supabase.from('quizzes').select('id, title, category, folder').eq('id', quizId).single(),
+          supabase.from('questions').select('*, question_answers(correct_option_id)').eq('quiz_id', quizId).order('sort_order', { ascending: true }),
+        ])
+
+        if (qzErr || !quizRow) {
+          throw new Error('Quiz not found or you do not have access to it.')
+        }
+        if (qErr) {
+          throw new Error('Could not load questions for this quiz.')
+        }
+        if (!questionRows || questionRows.length === 0) {
+          throw new Error('This quiz does not have any questions yet.')
+        }
+
+        interface QuestionRow {
+          id?: string
+          type?: string
+          title: string
+          image_url?: string | null
+          audio_url?: string | null
+          options?: PracticeOption[] | null
+          time_limit?: number | null
+          explanation?: string | null
+          question_answers?: { correct_option_id?: string } | { correct_option_id?: string }[] | null
+        }
+
+        const mappedQuestions: PracticeQuestion[] = (questionRows as QuestionRow[]).map((q) => {
+          const correctAns =
+            (Array.isArray(q.question_answers) ? q.question_answers[0]?.correct_option_id : q.question_answers?.correct_option_id) ||
+            ''
+          return {
+            id: q.id,
+            type: q.type === 'open_ended' ? 'open_ended' : 'multiple_choice',
+            title: q.title,
+            image_url: q.image_url || null,
+            audio_url: q.audio_url || null,
+            options: Array.isArray(q.options) ? q.options : [],
+            time_limit: typeof q.time_limit === 'number' && Number.isFinite(q.time_limit) && q.time_limit > 0 ? q.time_limit : 30,
+            correct_option_id: correctAns,
+            explanation: q.explanation || null,
+          }
+        })
+
+        const hasAnswerKeys = mappedQuestions.some((q) => q.correct_option_id.trim().length > 0)
+        if (!hasAnswerKeys) {
+          throw new Error('Answer keys are protected for quizzes owned by other presenters. Duplicate this quiz to My Quizzes to play it solo!')
+        }
+
+        if (!cancelled) {
+          setCustomQuiz({
+            id: quizRow.id,
+            title: quizRow.title,
+            category: quizRow.category || 'General',
+            description: quizRow.folder ? `Folder: ${quizRow.folder}` : 'Play through your quiz at your own pace with images, audio clues, and instant feedback.',
+            questions: mappedQuestions,
+            isCustom: true,
+          })
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setCustomError(err instanceof Error ? err.message : 'Could not load quiz for Solo Self-Challenge.')
+        }
+      } finally {
+        if (!cancelled) {
+          setCustomLoading(false)
+        }
+      }
+    }
+
+    loadCustomQuiz()
+    return () => {
+      cancelled = true
+    }
+  }, [quizId, user, authLoading])
+
+  // Reset state whenever the slug or quizId changes
   useEffect(() => {
     setPhase('intro')
     setCurrentIdx(0)
@@ -60,7 +216,7 @@ export const SoloPracticeQuiz: React.FC = () => {
     setTimedOut(false)
     setAttempts([])
     setShowReview(false)
-  }, [slug])
+  }, [slug, quizId])
 
   // Countdown loop while answering
   useEffect(() => {
@@ -87,7 +243,7 @@ export const SoloPracticeQuiz: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!quiz || !activeQ) return
       const tag = (e.target as HTMLElement)?.tagName
-      const inInput = tag === 'INPUT' || tag === 'TEXTAREA'
+      const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'AUDIO'
 
       if (phase === 'revealed' && !inInput && (e.key === 'ArrowRight' || e.key === 'Enter')) {
         e.preventDefault()
@@ -98,35 +254,63 @@ export const SoloPracticeQuiz: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [phase, currentIdx, quiz, activeQ])
 
+  if (quizId && (authLoading || customLoading)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-bg text-text-primary gap-3">
+        <Loader2 className="w-10 h-10 animate-spin text-brand-primary-light" />
+        <p className="text-sm font-semibold text-text-secondary">Loading Solo Self-Challenge...</p>
+      </div>
+    )
+  }
+
   if (!quiz) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-bg text-text-primary text-center space-y-6">
         <Sparkles className="w-12 h-12 text-brand-accent" />
         <div className="space-y-2 max-w-md">
-          <h1 className="text-2xl font-black">Starter Quiz Not Found</h1>
+          <h1 className="text-2xl font-black">
+            {quizId ? 'Cannot Open Quiz Solo' : 'Starter Quiz Not Found'}
+          </h1>
           <p className="text-sm text-text-secondary">
-            Choose one of our free ready-to-play interactive demos below, or return to join a live room.
+            {customError || 'Choose one of our free ready-to-play interactive demos below, or return to join a live room.'}
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl w-full">
-          {STARTER_QUIZZES.slice(0, 4).map((item) => (
-            <Link
-              key={item.slug}
-              to={`/practice/${item.slug}`}
-              className="p-4 rounded-2xl glass-panel border border-border hover:border-brand-primary/50 text-left transition-all"
+        {!quizId && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl w-full">
+            {STARTER_QUIZZES.slice(0, 4).map((item) => (
+              <Link
+                key={item.slug}
+                to={`/practice/${item.slug}`}
+                className="p-4 rounded-2xl glass-panel border border-border hover:border-brand-primary/50 text-left transition-all"
+              >
+                <div className="font-bold text-sm text-text-primary truncate">{item.title}</div>
+                <div className="text-[11px] text-text-secondary mt-1">{item.category} · 10 Questions</div>
+              </Link>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-3">
+          {quizId && (
+            <button
+              type="button"
+              onClick={() => navigate(user ? '/presenter/dashboard' : '/presenter/auth')}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-primary to-brand-secondary text-white text-sm font-bold cursor-pointer"
             >
-              <div className="font-bold text-sm text-text-primary truncate">{item.title}</div>
-              <div className="text-[11px] text-text-secondary mt-1">{item.category} · 10 Questions</div>
-            </Link>
-          ))}
+              {user ? 'Back to My Quizzes' : 'Sign In as Presenter'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className={`px-6 py-3 rounded-xl text-sm font-bold cursor-pointer ${
+              quizId
+                ? 'bg-white/5 border border-border text-text-primary hover:bg-white/10'
+                : 'bg-gradient-to-r from-brand-primary to-brand-secondary text-white'
+            }`}
+          >
+            Back to Home
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="px-6 py-3 rounded-xl bg-gradient-to-r from-brand-primary to-brand-secondary text-white text-sm font-bold cursor-pointer"
-        >
-          Back to Home
-        </button>
       </div>
     )
   }
@@ -158,7 +342,9 @@ export const SoloPracticeQuiz: React.FC = () => {
         isCorrect = submittedVal === activeQ.correct_option_id
       } else {
         submittedVal = openText.trim()
-        isCorrect = submittedVal.toLowerCase() === activeQ.correct_option_id.trim().toLowerCase()
+        isCorrect = activeQ.correct_option_id
+          ? submittedVal.toLowerCase() === activeQ.correct_option_id.trim().toLowerCase()
+          : false
       }
     }
 
@@ -233,7 +419,11 @@ export const SoloPracticeQuiz: React.FC = () => {
 
   const handleHostLive = () => {
     if (user && profile?.role === 'presenter') {
-      navigate('/presenter/dashboard', { state: { installStarterSlug: quiz.slug } })
+      if (quiz.isCustom && quiz.id) {
+        navigate('/presenter/dashboard', { state: { hostQuizId: quiz.id } })
+      } else {
+        navigate('/presenter/dashboard', { state: { installStarterSlug: quiz.slug } })
+      }
     } else {
       navigate('/presenter/auth')
     }
@@ -252,11 +442,11 @@ export const SoloPracticeQuiz: React.FC = () => {
       <header className="relative z-10 w-full max-w-3xl mx-auto flex items-center justify-between gap-3 mb-5 pb-3 border-b border-border">
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate(quiz.isCustom ? '/presenter/dashboard' : '/')}
           className="flex items-center gap-1.5 text-xs font-bold text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Home</span>
+          <span>{quiz.isCustom ? 'Dashboard' : 'Home'}</span>
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -285,9 +475,11 @@ export const SoloPracticeQuiz: React.FC = () => {
               <span className="px-3 py-1 rounded-full bg-brand-primary/15 border border-brand-primary/30 text-brand-primary-light text-[11px] font-bold">
                 {quiz.category}
               </span>
-              <span className="px-3 py-1 rounded-full bg-white/5 border border-border text-text-secondary text-[11px] font-bold">
-                {quiz.difficulty}
-              </span>
+              {quiz.difficulty && (
+                <span className="px-3 py-1 rounded-full bg-white/5 border border-border text-text-secondary text-[11px] font-bold">
+                  {quiz.difficulty}
+                </span>
+              )}
               <span className="px-3 py-1 rounded-full bg-white/5 border border-border text-text-secondary text-[11px] font-bold">
                 {quiz.questions.length} Questions
               </span>
@@ -295,7 +487,7 @@ export const SoloPracticeQuiz: React.FC = () => {
 
             <div className="space-y-2">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-brand-accent block">
-                Instant Solo Practice Mode · No Account Needed
+                {quiz.isCustom ? 'Solo Self-Challenge Mode' : 'Instant Solo Practice Mode · No Account Needed'}
               </span>
               <h1 className="text-2xl sm:text-3xl font-black text-text-primary leading-tight">
                 {quiz.title}
@@ -382,27 +574,78 @@ export const SoloPracticeQuiz: React.FC = () => {
               {activeQ.title}
             </h2>
 
+            {activeQ.image_url && (
+              <div className="relative w-full max-w-lg mx-auto aspect-video rounded-2xl overflow-hidden border border-border bg-slate-100 dark:bg-white/5 shadow-md flex items-center justify-center">
+                <img
+                  src={activeQ.image_url}
+                  alt="Question visual"
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                />
+              </div>
+            )}
+
+            {activeQ.audio_url && (
+              <div className="max-w-lg mx-auto w-full p-3.5 rounded-2xl border border-brand-primary/30 bg-brand-primary/10 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-primary-light">
+                  <Volume2 className="w-4 h-4" />
+                  <span>Audio Clue</span>
+                </div>
+                <audio
+                  key={activeQ.id || currentIdx}
+                  controls
+                  preload="auto"
+                  src={activeQ.audio_url}
+                  className="w-full h-10"
+                />
+              </div>
+            )}
+
             {activeQ.type === 'multiple_choice' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className={`grid gap-3 ${
+                activeQ.options.some((o) => o.image_url)
+                  ? 'grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-2'
+              }`}>
                 {activeQ.options.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setSelectedOption(opt.id)}
-                    className={`p-3.5 rounded-2xl border text-left font-bold transition-all cursor-pointer flex items-center gap-3 ${
+                    className={`p-3 sm:p-3.5 rounded-2xl border text-left font-bold transition-all cursor-pointer flex ${
+                      opt.image_url ? 'flex-col gap-2' : 'items-center gap-3'
+                    } ${
                       selectedOption === opt.id
                         ? 'bg-brand-primary/20 border-brand-primary text-brand-primary-light shadow-lg ring-1 ring-brand-primary/50'
                         : 'bg-white/5 border-border hover:border-brand-primary/40 text-text-primary'
                     }`}
                   >
-                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-xs flex-shrink-0 ${
-                      selectedOption === opt.id
-                        ? 'bg-brand-primary text-white'
-                        : 'bg-white/10 text-text-secondary'
-                    }`}>
-                      {opt.id}
-                    </span>
-                    <span className="text-sm leading-snug break-words">{opt.text}</span>
+                    {opt.image_url && (
+                      <div className="relative w-full h-24 sm:h-32 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/5">
+                        <img
+                          src={opt.image_url}
+                          alt={`Option ${opt.id}`}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none'
+                          }}
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2.5">
+                      <span className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center font-extrabold text-xs flex-shrink-0 ${
+                        selectedOption === opt.id
+                          ? 'bg-brand-primary text-white'
+                          : 'bg-white/10 text-text-secondary'
+                      }`}>
+                        {opt.id}
+                      </span>
+                      <span className="text-xs sm:text-sm leading-snug break-words">{opt.text}</span>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -585,8 +828,11 @@ export const SoloPracticeQuiz: React.FC = () => {
             )}
 
             <div className="pt-2 border-t border-border/50 flex flex-col sm:flex-row items-center justify-between gap-2">
-              <Link to="/" className="text-xs font-bold text-brand-primary-light hover:underline">
-                ← Explore all 8 starter quizzes or join a live classroom session
+              <Link
+                to={quiz.isCustom ? '/presenter/dashboard' : '/'}
+                className="text-xs font-bold text-brand-primary-light hover:underline"
+              >
+                {quiz.isCustom ? '← Back to My Quizzes' : '← Explore all 8 starter quizzes or join a live classroom session'}
               </Link>
               <a
                 href="https://github.com/tigran-a/yalcit/issues/new/choose"
