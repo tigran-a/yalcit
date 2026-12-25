@@ -98,6 +98,7 @@ The imported `.json` file must contain a JSON **array** of quiz objects (`[ ... 
 | `questions[].type` | `string` | **Yes** | `"multiple_choice"` or `"open_ended"`. |
 | `questions[].title` | `string` | **Yes** | The question prompt shown to students. |
 | `questions[].image_url` | `string \| null` | No | Optional HTTPS image URL for the question. |
+| `questions[].audio_url` | `string \| null` | No | Optional HTTPS audio URL (MP3/WAV/OGG/M4A) played on the presenter projector screen. |
 | `questions[].time_limit` | `number` | No | Countdown seconds (`10`, `20`, `30`, `45`, `60`; defaults to `30`). |
 | `questions[].correct_option_id` | `string` | **Yes** | For `"multiple_choice"`, the option ID (`"A"`, `"B"`, `"C"`, `"D"`). For `"open_ended"`, the expected text answer (case-insensitive match). |
 | `questions[].options` | `array` | For MCQ | Array of `{ "id": "A", "text": "...", "image_url": "..." }` objects (empty `[]` for `open_ended`). |

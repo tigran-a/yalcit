@@ -1,6 +1,6 @@
 import React from 'react'
-import { Plus, Trash2, Upload, Clock, Loader2, Tag, Folder, Copy, ChevronUp, ChevronDown } from 'lucide-react'
-import { isSafeImageUrl } from '../../../lib/securityUtils'
+import { Plus, Trash2, Upload, Clock, Loader2, Tag, Folder, Copy, ChevronUp, ChevronDown, Volume2 } from 'lucide-react'
+import { isSafeImageUrl, isSafeMediaUrl } from '../../../lib/securityUtils'
 
 export const QUIZ_CATEGORIES = [
   'General',
@@ -18,6 +18,7 @@ export interface QuestionFormItem {
   type: 'multiple_choice' | 'open_ended'
   title: string
   image_url?: string
+  audio_url?: string
   options: { id: string; text: string; image_url?: string }[]
   time_limit: number
   correct_option_id?: string
@@ -42,6 +43,7 @@ interface QuizCreatorFormProps {
   onSubmit: (e: React.FormEvent) => void
   onCancel: () => void
   onQuestionImageUpload: (qIdx: number, file: File) => void
+  onQuestionAudioUpload: (qIdx: number, file: File) => void
   onOptionImageUpload: (qIdx: number, oIdx: number, file: File) => void
 }
 
@@ -63,6 +65,7 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
   onSubmit,
   onCancel,
   onQuestionImageUpload,
+  onQuestionAudioUpload,
   onOptionImageUpload,
 }) => {
   const addQuestion = () => {
@@ -72,6 +75,7 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
         type: 'multiple_choice',
         title: '',
         image_url: '',
+        audio_url: '',
         options: [
           { id: 'A', text: '' },
           { id: 'B', text: '' },
@@ -354,6 +358,55 @@ export const QuizCreatorForm: React.FC<QuizCreatorFormProps> = ({
                 <p className="text-[11px] font-semibold text-brand-error">
                   Image URL must start with https:// or http://
                 </p>
+              )}
+            </div>
+
+            {/* Question Audio URL & Upload (Projector Only) */}
+            <div className="space-y-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-text-secondary flex items-center gap-1">
+                <Volume2 className="w-3 h-3 text-brand-accent" />
+                <span>Question Audio Clip (Optional — Projector Only)</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  placeholder="e.g. https://.../clip.mp3"
+                  value={q.audio_url || ''}
+                  onChange={(e) => updateQuestionData(qIdx, 'audio_url', e.target.value)}
+                  className="flex-grow px-4 py-2.5 rounded-xl bg-white/5 dark:bg-white/5 border border-border focus:border-brand-primary/50 text-text-primary placeholder:text-text-secondary/40 focus:outline-none transition-all text-xs font-semibold"
+                />
+                <label className="flex-shrink-0 cursor-pointer px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-border text-xs font-bold text-text-primary flex items-center gap-1.5 transition-all">
+                  <Upload className="w-4 h-4 text-brand-accent" />
+                  <span>Upload Audio</span>
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        onQuestionAudioUpload(qIdx, file)
+                      }
+                    }}
+                  />
+                </label>
+                {q.audio_url && (
+                  <button
+                    type="button"
+                    onClick={() => updateQuestionData(qIdx, 'audio_url', '')}
+                    className="px-3 py-2.5 rounded-xl bg-brand-error/10 hover:bg-brand-error/20 border border-brand-error/30 text-xs font-bold text-brand-error cursor-pointer transition-all"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              {!isSafeMediaUrl(q.audio_url) && (
+                <p className="text-[11px] font-semibold text-brand-error">
+                  Audio URL must start with https:// or http://
+                </p>
+              )}
+              {q.audio_url && isSafeMediaUrl(q.audio_url) && (
+                <audio controls preload="metadata" src={q.audio_url} className="w-full h-9 mt-1" />
               )}
             </div>
 

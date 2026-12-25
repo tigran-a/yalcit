@@ -48,6 +48,13 @@ export function isSafeImageUrl(url: string | null | undefined): boolean {
 }
 
 /**
+ * Allows empty values or strict HTTP(S) media (image/audio) URLs; rejects javascript:, data:, file:, etc.
+ */
+export function isSafeMediaUrl(url: string | null | undefined): boolean {
+  return isSafeImageUrl(url)
+}
+
+/**
  * Computes accurate remaining question countdown seconds from server start timestamp.
  */
 export function computeRemainingSeconds(timeLimit: number, startedAt?: string | null): number {

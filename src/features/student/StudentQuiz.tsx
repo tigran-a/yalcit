@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Loader2, Clock, CheckCircle2, XCircle, Trophy, Sparkles, Flame } from 'lucide-react'
+import { Loader2, Clock, CheckCircle2, XCircle, Trophy, Sparkles, Flame, Volume2 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../contexts/AuthContext'
 import { ThemeToggle } from '../../components/ThemeToggle'
@@ -532,6 +532,12 @@ export const StudentQuiz: React.FC = () => {
                       e.currentTarget.style.display = 'none';
                     }}
                   />
+                </div>
+              )}
+              {activeQuestion.audio_url && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-primary/15 border border-brand-primary/30 text-brand-primary-light text-xs font-bold">
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Listen to the audio on the main screen</span>
                 </div>
               )}
             </div>

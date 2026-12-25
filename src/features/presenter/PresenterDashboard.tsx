@@ -17,7 +17,7 @@ import { QrLoginModal } from './components/QrLoginModal'
 import { QuizPreviewModal } from './components/QuizPreviewModal'
 import { QuizCreatorForm, QUIZ_CATEGORIES, type QuestionFormItem } from './components/QuizCreatorForm'
 import { STARTER_QUIZZES, type StarterQuiz } from '../../data/starterQuizzes'
-import { generateRoomCode, isSafeImageUrl } from '../../lib/securityUtils'
+import { generateRoomCode, isSafeImageUrl, isSafeMediaUrl } from '../../lib/securityUtils'
 import YAML from 'yaml'
 
 interface Quiz {
@@ -70,6 +70,7 @@ export const PresenterDashboard: React.FC = () => {
       type: 'multiple_choice',
       title: 'What is 2 + 2?',
       image_url: '',
+      audio_url: '',
       options: [
         { id: 'A', text: '3' },
         { id: 'B', text: '4' },
@@ -218,6 +219,10 @@ export const PresenterDashboard: React.FC = () => {
         setError(`Question #${i + 1} contains an invalid image URL. Only https:// or http:// links are permitted.`)
         return
       }
+      if (!isSafeMediaUrl(q.audio_url)) {
+        setError(`Question #${i + 1} contains an invalid audio URL. Only https:// or http:// links are permitted.`)
+        return
+      }
     }
 
     setCreating(true)
@@ -280,6 +285,7 @@ export const PresenterDashboard: React.FC = () => {
             title: q.title.trim(),
             explanation: q.explanation?.trim() || null,
             image_url: q.image_url?.trim() || null,
+            ...(q.audio_url?.trim() ? { audio_url: q.audio_url.trim() } : {}),
             options: q.type === 'multiple_choice' ? q.options : [],
             time_limit: q.time_limit,
             sort_order: idx + 1
@@ -326,6 +332,7 @@ export const PresenterDashboard: React.FC = () => {
         type: 'multiple_choice',
         title: 'What is 2 + 2?',
         image_url: '',
+        audio_url: '',
         options: [
           { id: 'A', text: '3' },
           { id: 'B', text: '4' },
@@ -339,8 +346,8 @@ export const PresenterDashboard: React.FC = () => {
     setShowCreator(false)
   }
 
-  // Image upload helpers
-  const handleUploadImage = async (file: File, callback: (url: string) => void) => {
+  // Media upload helpers (images & audio)
+  const handleUploadMedia = async (file: File, label: string, callback: (url: string) => void) => {
     try {
       const fileExt = file.name.split('.').pop()
       const fileName = `${user?.id || 'anonymous'}/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`
@@ -357,13 +364,13 @@ export const PresenterDashboard: React.FC = () => {
 
       callback(publicUrl)
     } catch (err: any) {
-      console.error('Image upload failed:', err)
-      alert('Failed to upload image: ' + err.message)
+      console.error(`${label} upload failed:`, err)
+      alert(`Failed to upload ${label.toLowerCase()}: ` + err.message)
     }
   }
 
   const handleQuestionImageUpload = async (qIdx: number, file: File) => {
-    await handleUploadImage(file, (url) => {
+    await handleUploadMedia(file, 'Image', (url) => {
       setQuestions(prev => {
         const updated = [...prev]
         updated[qIdx] = { ...updated[qIdx], image_url: url }
@@ -372,8 +379,18 @@ export const PresenterDashboard: React.FC = () => {
     })
   }
 
+  const handleQuestionAudioUpload = async (qIdx: number, file: File) => {
+    await handleUploadMedia(file, 'Audio', (url) => {
+      setQuestions(prev => {
+        const updated = [...prev]
+        updated[qIdx] = { ...updated[qIdx], audio_url: url }
+        return updated
+      })
+    })
+  }
+
   const handleOptionImageUpload = async (qIdx: number, oIdx: number, file: File) => {
-    await handleUploadImage(file, (url) => {
+    await handleUploadMedia(file, 'Image', (url) => {
       setQuestions(prev => {
         const updated = [...prev]
         const updatedOptions = [...updated[qIdx].options]
@@ -414,6 +431,7 @@ export const PresenterDashboard: React.FC = () => {
           title: q.title,
           explanation: q.explanation || '',
           image_url: q.image_url || '',
+          audio_url: q.audio_url || '',
           options: q.options,
           time_limit: q.time_limit,
           correct_option_id: correctAns
@@ -470,6 +488,7 @@ export const PresenterDashboard: React.FC = () => {
             title: q.title,
             explanation: q.explanation || null,
             image_url: q.image_url,
+            ...(q.audio_url ? { audio_url: q.audio_url } : {}),
             options: q.options,
             time_limit: q.time_limit,
             sort_order: q.sort_order
@@ -777,6 +796,7 @@ export const PresenterDashboard: React.FC = () => {
             title: q.title,
             explanation: q.explanation || null,
             image_url: q.image_url || null,
+            audio_url: q.audio_url || null,
             options: q.options,
             time_limit: q.time_limit,
             sort_order: q.sort_order,
@@ -896,6 +916,7 @@ export const PresenterDashboard: React.FC = () => {
               }
 
               const safeQuestionImageUrl = isSafeImageUrl(q.image_url) ? (q.image_url || null) : null
+              const safeQuestionAudioUrl = isSafeMediaUrl(q.audio_url) ? (q.audio_url || null) : null
 
               const { data: insertedQuestion, error: qErr } = await supabase
                 .from('questions')
@@ -905,6 +926,7 @@ export const PresenterDashboard: React.FC = () => {
                   title: q.title || 'Untitled Question',
                   explanation: q.explanation || null,
                   image_url: safeQuestionImageUrl,
+                  ...(safeQuestionAudioUrl ? { audio_url: safeQuestionAudioUrl } : {}),
                   options: finalOptions,
                   time_limit: q.time_limit || 30,
                   sort_order: q.sort_order || (idx + 1)
@@ -1566,6 +1588,7 @@ export const PresenterDashboard: React.FC = () => {
               onSubmit={handleCreateQuiz}
               onCancel={resetForm}
               onQuestionImageUpload={handleQuestionImageUpload}
+              onQuestionAudioUpload={handleQuestionAudioUpload}
               onOptionImageUpload={handleOptionImageUpload}
             />
           ) : (

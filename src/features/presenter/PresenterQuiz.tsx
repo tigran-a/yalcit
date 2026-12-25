@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   Loader2, Award, Clock, ArrowRight, Check, Users, Square, Zap,
-  Download, Maximize2, Minimize2, ArrowLeft, Eye, EyeOff, Cloud, List
+  Download, Maximize2, Minimize2, ArrowLeft, Eye, EyeOff, Cloud, List, Volume2
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer } from 'recharts'
 import confetti from 'canvas-confetti'
@@ -503,7 +503,7 @@ export const PresenterQuiz: React.FC = () => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'AUDIO') return
       if (loading || error) return
 
       if (e.key === 'f' || e.key === 'F') {
@@ -785,6 +785,21 @@ export const PresenterQuiz: React.FC = () => {
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
                       }}
+                    />
+                  </div>
+                )}
+                {activeQuestion.audio_url && (
+                  <div className="p-3.5 rounded-2xl border border-brand-primary/30 bg-brand-primary/10 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-primary-light">
+                      <Volume2 className="w-4 h-4" />
+                      <span>Audio Clue (Projector)</span>
+                    </div>
+                    <audio
+                      key={activeQuestion.id}
+                      controls
+                      preload="auto"
+                      src={activeQuestion.audio_url}
+                      className="w-full h-10"
                     />
                   </div>
                 )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { X, Play, Copy, Loader2, Clock, Check, ListChecks } from 'lucide-react'
+import { X, Play, Copy, Loader2, Clock, Check, ListChecks, Volume2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabaseClient'
 
 interface QuizPreviewModalProps {
@@ -134,6 +134,16 @@ export const QuizPreviewModal: React.FC<QuizPreviewModalProps> = ({
                       {q.time_limit || 30}s
                     </span>
                   </div>
+
+                  {q.audio_url && (
+                    <div className="p-2.5 rounded-xl bg-white/5 border border-border/60 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-primary-light">
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Audio Clip (Projector)</span>
+                      </div>
+                      <audio controls preload="metadata" src={q.audio_url} className="w-full h-9" />
+                    </div>
+                  )}
 
                   {q.type === 'multiple_choice' && Array.isArray(q.options) ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
