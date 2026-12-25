@@ -1339,56 +1339,158 @@ export const PresenterDashboard: React.FC = () => {
             <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
               {/* Own Quizzes */}
               {quizTab === 'mine' && paginatedList.map((quiz) => (
-                <div
+                <article
                   key={quiz.id}
-                  className="p-3.5 rounded-2xl bg-white/5 dark:bg-white/5 border border-border hover:border-brand-primary/30 flex items-center justify-between transition-all duration-300 text-xs"
+                  className="@container p-3.5 rounded-2xl bg-white/5 dark:bg-white/5 border border-border hover:border-brand-primary/30 transition-all duration-300 text-xs"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0 pr-2">
-                    <input 
-                      type="checkbox"
-                      checked={!!selectedQuizIds[quiz.id]}
-                      onChange={() => handleToggleSelectQuiz(quiz.id)}
-                      className="mt-1 rounded text-brand-primary"
-                    />
-                    <div className="space-y-1 truncate">
-                      <h3 className="font-extrabold text-text-primary truncate">
-                        {quiz.title}
-                      </h3>
-                      <div className="flex items-center flex-wrap gap-1.5 text-[9px] text-text-secondary">
-                        <span className="flex items-center gap-0.5">
-                          {quiz.is_public ? (
-                            <>
-                              <Eye className="w-2.5 h-2.5 text-brand-success" />
-                              Public
-                            </>
-                          ) : (
-                            <>
-                              <EyeOff className="w-2.5 h-2.5 text-text-secondary/50" />
-                              Private
-                            </>
+                  <div className="flex flex-col gap-2.5 @[460px]:flex-row @[460px]:items-center @[460px]:justify-between @[460px]:gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <input 
+                        type="checkbox"
+                        checked={!!selectedQuizIds[quiz.id]}
+                        onChange={() => handleToggleSelectQuiz(quiz.id)}
+                        className="mt-0.5 flex-shrink-0 rounded text-brand-primary"
+                      />
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <h3 className="font-extrabold text-text-primary line-clamp-2 leading-snug break-words">
+                          {quiz.title}
+                        </h3>
+                        <div className="flex items-center flex-wrap gap-1.5 text-[9px] text-text-secondary">
+                          <span className="flex items-center gap-0.5">
+                            {quiz.is_public ? (
+                              <>
+                                <Eye className="w-2.5 h-2.5 text-brand-success" />
+                                Public
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff className="w-2.5 h-2.5 text-text-secondary/50" />
+                                Private
+                              </>
+                            )}
+                          </span>
+                          {quiz.category && (
+                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-text-primary font-bold">
+                              {quiz.category}
+                            </span>
                           )}
-                        </span>
+                          {quiz.folder && (
+                            <span className="px-1.5 py-0.5 rounded bg-brand-accent/15 text-brand-accent font-bold flex items-center gap-0.5 max-w-full truncate">
+                              <Folder className="w-2.5 h-2.5 flex-shrink-0" />
+                              <span className="truncate">{quiz.folder}</span>
+                            </span>
+                          )}
+                          {quiz.forked_from_id && (
+                            <span className="text-brand-accent/70 font-semibold italic">Forked</span>
+                          )}
+                          {quiz.is_demo && (
+                            <span className="px-1.5 py-0.5 rounded bg-brand-primary/20 text-brand-primary text-[8px] font-black uppercase">Demo</span>
+                          )}
+                        </div>
+                        {Array.isArray(quiz.tags) && quiz.tags.length > 0 && (
+                          <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                            {quiz.tags.slice(0, 4).map(t => (
+                              <span key={t} className="text-[8px] px-1.5 py-0.2 rounded-full bg-white/5 border border-border text-text-secondary">
+                                #{t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <footer className="flex flex-wrap items-center gap-1 pt-2 border-t border-border/50 @[460px]:pt-0 @[460px]:border-t-0 @[460px]:flex-nowrap @[460px]:flex-shrink-0">
+                      <button
+                        onClick={() => handleHostQuiz(quiz.id)}
+                        className="p-1.5 rounded bg-brand-success/10 hover:bg-brand-success/20 text-brand-success transition-all cursor-pointer"
+                        title="Host Session"
+                        aria-label="Host Session"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setPreviewModalQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+                        title="Preview Questions"
+                        aria-label="Preview Questions"
+                      >
+                        <ListChecks className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setHistoryModalQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-brand-accent/15 text-brand-accent transition-all cursor-pointer"
+                        title="Session History & CSV Gradebook"
+                        aria-label="Session History & CSV Gradebook"
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleEditQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-brand-primary/15 text-brand-primary transition-all cursor-pointer"
+                        title="Edit Quiz"
+                        aria-label="Edit Quiz"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleTogglePrivacy(quiz)}
+                        className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer"
+                        title={quiz.is_public ? 'Make Private' : 'Make Public'}
+                        aria-label={quiz.is_public ? 'Make Private' : 'Make Public'}
+                      >
+                        {quiz.is_public ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        onClick={() => handleDuplicateQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer"
+                        title="Duplicate"
+                        aria-label="Duplicate"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteQuiz(quiz.id)}
+                        className="p-1.5 rounded hover:bg-brand-error/15 text-brand-error transition-all cursor-pointer"
+                        title="Delete"
+                        aria-label="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </footer>
+                  </div>
+                </article>
+              ))}
+
+              {/* Public Quizzes */}
+              {quizTab === 'public' && paginatedList.map((quiz) => (
+                <article
+                  key={quiz.id}
+                  className="@container p-3.5 rounded-2xl bg-white/5 dark:bg-white/5 border border-border hover:border-brand-primary/30 transition-all duration-300 text-xs"
+                >
+                  <div className="flex flex-col gap-2.5 @[460px]:flex-row @[460px]:items-center @[460px]:justify-between @[460px]:gap-3">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex items-start gap-2 flex-wrap">
+                        <h3 className="font-extrabold text-text-primary line-clamp-2 leading-snug break-words">
+                          {quiz.title}
+                        </h3>
+                        {quiz.is_demo && (
+                          <span className="px-2 py-0.5 rounded-full bg-brand-primary/20 text-brand-primary-light border border-brand-primary/30 text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 flex-shrink-0">
+                            <span>🇫🇷</span> Demo
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center flex-wrap gap-1.5 text-[9px] text-text-secondary">
+                        <span>By: {quiz.profiles?.display_name || 'Presenter'}</span>
                         {quiz.category && (
                           <span className="px-1.5 py-0.5 rounded bg-white/10 text-text-primary font-bold">
                             {quiz.category}
                           </span>
                         )}
-                        {quiz.folder && (
-                          <span className="px-1.5 py-0.5 rounded bg-brand-accent/15 text-brand-accent font-bold flex items-center gap-0.5">
-                            <Folder className="w-2.5 h-2.5" />
-                            {quiz.folder}
-                          </span>
-                        )}
-                        {quiz.forked_from_id && (
-                          <span className="text-brand-accent/70 font-semibold italic">Forked</span>
-                        )}
-                        {quiz.is_demo && (
-                          <span className="px-1.5 py-0.5 rounded bg-brand-primary/20 text-brand-primary text-[8px] font-black uppercase">Demo</span>
-                        )}
+                        {quiz.forked_from_id && <span className="italic text-brand-accent/50">Derived Quiz</span>}
                       </div>
                       {Array.isArray(quiz.tags) && quiz.tags.length > 0 && (
                         <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                          {quiz.tags.slice(0, 4).map(t => (
+                          {quiz.tags.slice(0, 5).map(t => (
                             <span key={t} className="text-[8px] px-1.5 py-0.2 rounded-full bg-white/5 border border-border text-text-secondary">
                               #{t}
                             </span>
@@ -1396,125 +1498,37 @@ export const PresenterDashboard: React.FC = () => {
                         </div>
                       )}
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button
-                      onClick={() => handleHostQuiz(quiz.id)}
-                      className="p-1.5 rounded hover:bg-brand-success/15 text-brand-success transition-all cursor-pointer"
-                      title="Host Session"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setPreviewModalQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
-                      title="Preview Questions"
-                    >
-                      <ListChecks className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setHistoryModalQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-brand-accent/15 text-brand-accent transition-all cursor-pointer"
-                      title="Session History & CSV Gradebook"
-                    >
-                      <BarChart3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleEditQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-brand-primary/15 text-brand-primary transition-all cursor-pointer"
-                      title="Edit Quiz"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleTogglePrivacy(quiz)}
-                      className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer"
-                      title={quiz.is_public ? 'Make Private' : 'Make Public'}
-                    >
-                      {quiz.is_public ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                    <button
-                      onClick={() => handleDuplicateQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer"
-                      title="Duplicate"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteQuiz(quiz.id)}
-                      className="p-1.5 rounded hover:bg-brand-error/15 text-brand-error transition-all cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <footer className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/50 @[460px]:pt-0 @[460px]:border-t-0 @[460px]:flex-nowrap @[460px]:flex-shrink-0">
+                      <button
+                        onClick={() => setPreviewModalQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+                        title="Preview Questions"
+                        aria-label="Preview Questions"
+                      >
+                        <ListChecks className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleHostQuiz(quiz.id)}
+                        className="p-1.5 rounded bg-brand-success/10 hover:bg-brand-success/20 text-brand-success transition-all cursor-pointer flex items-center gap-1 font-bold"
+                        title="Host Session"
+                        aria-label="Host Session"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Host</span>
+                      </button>
+                      <button
+                        onClick={() => handleDuplicateQuiz(quiz)}
+                        className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer flex items-center gap-1 font-semibold"
+                        title="Duplicate to My Quizzes"
+                        aria-label="Duplicate to My Quizzes"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Duplicate</span>
+                      </button>
+                    </footer>
                   </div>
-                </div>
-              ))}
-
-              {/* Public Quizzes */}
-              {quizTab === 'public' && paginatedList.map((quiz) => (
-                <div
-                  key={quiz.id}
-                  className="p-3.5 rounded-2xl bg-white/5 dark:bg-white/5 border border-border hover:border-brand-primary/30 flex items-center justify-between transition-all duration-300 text-xs"
-                >
-                  <div className="space-y-1 truncate pr-3">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-extrabold text-text-primary truncate">
-                        {quiz.title}
-                      </h3>
-                      {quiz.is_demo && (
-                        <span className="px-2 py-0.5 rounded-full bg-brand-primary/20 text-brand-primary-light border border-brand-primary/30 text-[9px] font-extrabold uppercase tracking-wider flex items-center gap-1 flex-shrink-0">
-                          <span>🇫🇷</span> Demo
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center flex-wrap gap-1.5 text-[9px] text-text-secondary">
-                      <span>By: {quiz.profiles?.display_name || 'Presenter'}</span>
-                      {quiz.category && (
-                        <span className="px-1.5 py-0.5 rounded bg-white/10 text-text-primary font-bold">
-                          {quiz.category}
-                        </span>
-                      )}
-                      {quiz.forked_from_id && <span className="italic text-brand-accent/50">Derived Quiz</span>}
-                    </div>
-                    {Array.isArray(quiz.tags) && quiz.tags.length > 0 && (
-                      <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                        {quiz.tags.slice(0, 5).map(t => (
-                          <span key={t} className="text-[8px] px-1.5 py-0.2 rounded-full bg-white/5 border border-border text-text-secondary">
-                            #{t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button
-                      onClick={() => setPreviewModalQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-white/10 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
-                      title="Preview Questions"
-                    >
-                      <ListChecks className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleHostQuiz(quiz.id)}
-                      className="p-1.5 rounded hover:bg-brand-success/15 text-brand-success transition-all cursor-pointer flex items-center gap-1 font-bold"
-                      title="Host Session"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>Host</span>
-                    </button>
-                    <button
-                      onClick={() => handleDuplicateQuiz(quiz)}
-                      className="p-1.5 rounded hover:bg-white/10 text-text-primary transition-all cursor-pointer flex items-center gap-1 font-semibold"
-                      title="Duplicate to My Quizzes"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Duplicate</span>
-                    </button>
-                  </div>
-                </div>
+                </article>
               ))}
 
               {/* Load More Button for Large Libraries */}
